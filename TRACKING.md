@@ -13,6 +13,9 @@ Update this file at every step boundary and push.
 | plan | done | — | 2026-09-22 | `b4a677c`/`e68d2fc`: PLAN + FINAL_PLAN | 10-step workflow locked |
 | Step 0 prereqs | done | 02:50 | 02:55 | local env ok (datasets lib) | GPU quota needs your Kaggle check |
 | Step 1 mixture | doing | 02:55 | — | openjev train 79,116 + cal 4,672 pulled | test/ood deliberately NOT saved (anti-contamination) |
+| VEDA core v1 | done | 03:10 | 03:25 | `07d82c2`: model+pack+data+train+serve | CPU smoke green (1 pass, 2 parallel decisions, finite loss) |
+| NanoJev pull | doing | 03:10 | — | weights downloading to datasets-for-veda/external | MIT teacher candidate |
+| Aguvis sample | doing | 03:10 | — | desktop.grounding.action sample pulling | grounding supervision |
 | Step 2 port | todo | — | — | — | — |
 | Step 3 smoke | todo | — | — | — | — |
 | Step 4 train | todo | — | — | — | — |

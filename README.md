@@ -1,6 +1,6 @@
 # VEDA
 
-Parallel System-One Decision Model — faster, better, cheaper than LYNNX/EAGLE.
+Parallel System-One Decision Model — faster, better, cheaper than LYNX/EAGLE.
 
 ## Codename legend
 
@@ -13,17 +13,22 @@ Parallel System-One Decision Model — faster, better, cheaper than LYNNX/EAGLE.
 | **SHADOW** | Desktop grounding data |
 | **GEM** | Our 380 internal seeds |
 | **PRISM** | Final eval benchmark |
-| **TIGER** | Computer-use runtime |
+| **TIGER** | Computer-use runtime + 706K System 1 model (MIT) |
 
 ## Quickstart
 
 ```bash
 pip install -e .
 python -m veda.tests.test_smoke   # CPU smoke test
-python -m veda.train_kaggle.py --data external/ --out output/  # GPU training
+python veda/train_kaggle.py --data /path/to/mixture --out /path/to/output --epochs 4
 ```
 
 ## Architecture
 
 Shared-encoder parallel decision: one forward pass yields all distributions.
 No per-question state re-encoding. Learned calibration heads. Cascade-native.
+
+## TIGER integration
+
+VEDA integrates TIGER S1 (CUA-S1) as a distillation teacher and
+computer-use runtime. See `veda/tiger.py` for the integration.

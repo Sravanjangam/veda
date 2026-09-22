@@ -1,4 +1,11 @@
-# VEDA Final Plan v2 (confirmed, step-by-step, 2026-09-22)
+# VEDA Final Plan v3 (LOCKED: 15 hours, 2026-09-22)
+
+Laya did it in ~15h; we match that with more intelligence by saving time
+everywhere: downloads run during code port (parallel), weights pre-fetch
+during training, temperature fit piggybacks eval prep, adapt Laya bench
+scripts instead of rewriting, single mixed run (no ablations), hard stops
+per step. Progress tracked in TRACKING.md — every change logged with
+timestamp + artifact + SHA.
 
 Goal: parallel System-One decision maker — all questions/actions/tools in
 one forward pass; #1 accuracy on every published number; 20× efficiency;
@@ -14,6 +21,18 @@ best open computer-use model. Background: KNOWLEDGE.md. Targets: PLAN.md.
   + learned calibration + cascade + verification head.
 - Rules: epoch-2 parity gate (else pivot backbone); numbers raw first,
   fitted second; zero benchmark-train contamination.
+
+## 15-hour locked timeline (sprint clock starts at Step 0)
+
+| Clock | Step | Hard stop |
+|---|---|---|
+| H0–0.5 | Step 0 prereqs + tracking live + downloads kicked off | no GPU quota → don't start |
+| H0.5–2.5 | Step 1 mixture + Step 2 recipe port (parallel tracks) | mixture must parse |
+| H2.5–3 | Step 3 CPU smoke | loss must fall |
+| H3–8 | Step 4 Kaggle train (weights pre-fetched during run) | epoch-2 parity or pivot |
+| H8–9 | Step 5 temp fit (+ eval prep in parallel) | fitted ECE ≤ raw − 30% |
+| H9–12 | Step 6 same-harness eval | numbers table or documented miss |
+| H12–15 | Buffer: hierarchy prototype + JevBench-public + publish prep | spend only on highest-leverage gap |
 
 ## 10-step workflow (follow in order; bookmark each step's artifact)
 

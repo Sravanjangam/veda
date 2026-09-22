@@ -1,0 +1,28 @@
+# VEDA Tracking Log — every change, end to end
+
+Sprint clock: started 2026-09-22 (~02:50 UTC). Budget: 15 hours.
+Rule: no work counts unless logged here with timestamp + artifact + SHA.
+Update this file at every step boundary and push.
+
+## Status board
+
+| Step | State | Started | Done | Artifact + SHA | Result |
+|---|---|---|---|---|---|
+| pre | done | — | 2026-09-22 | repo `449918d`: data+plan | 380 items + xLAM-60k live |
+| research | done | — | 2026-09-22 | `67dc609`: KNOWLEDGE.md | all competitors mapped |
+| plan | done | — | 2026-09-22 | `b4a677c`/`e68d2fc`: PLAN + FINAL_PLAN | 10-step workflow locked |
+| Step 0 prereqs | doing | 02:50 | — | — | — |
+| Step 1 mixture | todo | — | — | — | — |
+| Step 2 port | todo | — | — | — | — |
+| Step 3 smoke | todo | — | — | — | — |
+| Step 4 train | todo | — | — | — | — |
+| Step 5 temp fit | todo | — | — | — | — |
+| Step 6 eval | todo | — | — | — | — |
+| Buffer H12–15 | todo | — | — | — | — |
+
+## Change log (append-only)
+
+| Time (UTC) | Step | Change | Artifact/SHA | Notes |
+|---|---|---|---|---|
+| 02:50 | Step 0 | Sprint clock started; 15h locked in FINAL_PLAN v3 | FINAL_PLAN.md | Laya-parity timeline |
+| 02:50 | tracking | TRACKING.md created (this file) | — | bookmark everything rule live |

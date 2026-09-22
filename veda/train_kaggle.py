@@ -1,0 +1,140 @@
+"""VEDA Kaggle training: ModernBERT-base + parallel head, 2xT4, ~4-5h.
+
+Usage on Kaggle (GPU on):
+    !git clone https://github.com/Sravanjangam/veda.git
+    !pip install -q transformers datasets accelerate safetensors
+    !python veda/train_kaggle.py --data /kaggle/input/veda-mixture --out /kaggle/working/veda-out --epochs 4
+
+Data layout expected (see data/mixture MANIFEST):
+    mixture/train.jsonl  (rows: {state:str, questions:[...], targets, kinds})
+    mixture/cal.json     (temperature-fit split, never trained on)
+Row text packing: pack.pack_row with the ModernBERT tokenizer.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import torch
+from torch.utils.data import DataLoader, Dataset
+from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
+
+from veda.model import ParallelDecisionModel
+from veda.pack import pack_row
+from veda.train import rlcd_loss
+
+
+class MixDataset(Dataset):
+    def __init__(self, path: Path, tok, max_len: int = 512):
+        self.rows = [json.loads(l) for l in open(path) if l.strip()]
+        self.tok, self.max_len = tok, max_len
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, i):
+        r = self.rows[i]
+        state = r["state"] if isinstance(r["state"], str) else json.dumps(r["state"])
+        packed = pack_row(self.tok, state, r["questions"], max_len=self.max_len)
+        return packed, r["targets"], r["kinds"]
+
+
+def collate(batch):
+    packs, tgts, kinds = zip(*batch)
+    out = {}
+    for k in ("input_ids", "attention_mask", "marker_pos", "marker_mask", "marker_group"):
+        out[k] = torch.tensor([p[k] for p in packs])
+    return out, tgts, kinds
+
+
+def brier_eval(model, loader, device) -> float:
+    """Mean Brier over loader (raw, pre-temperature)."""
+    model.eval()
+    tot, n = 0.0, 0
+    with torch.no_grad():
+        for b, tgts, kinds in loader:
+            b = {k: v.to(device) for k, v in b.items()}
+            out = model(**{k: b[k] for k in
+                            ("input_ids", "attention_mask", "marker_pos",
+                             "marker_mask", "marker_group")})
+            for s in range(out["scores"].shape[0]):
+                dec = model.decide(out["scores"][s], out["temps"][s], out["groups"][s])
+                for d, t in zip(dec, tgts[s]):
+                    t = torch.tensor(t, device="cpu", dtype=torch.float32)
+                    p = torch.tensor(d["probs"])
+                    tot += ((p - t) ** 2).sum().item()
+                    n += 1
+    model.train()
+    return tot / max(1, n)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--epochs", type=int, default=4)
+    ap.add_argument("--lr", type=float, default=2e-5)
+    ap.add_argument("--bs", type=int, default=16)
+    ap.add_argument("--backbone", default="answerdotai/ModernBERT-base")
+    args = ap.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    tok = AutoTokenizer.from_pretrained(args.backbone)
+    enc = AutoModel.from_pretrained(args.backbone)
+    model = ParallelDecisionModel(enc, enc.config.hidden_size).to(device)
+    model.train()
+
+    train_ds = MixDataset(Path(args.data) / "train.jsonl", tok)
+    cal_ds = MixDataset(Path(args.data) / "cal.jsonl", tok)
+    train_dl = DataLoader(train_ds, batch_size=args.bs, shuffle=True, collate_fn=collate)
+    cal_dl = DataLoader(cal_ds, batch_size=args.bs, collate_fn=collate)
+
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    sched = get_linear_schedule_with_warmup(
+        opt, len(train_dl) // 10, len(train_dl) * args.epochs)
+    scaler = torch.cuda.amp.GradScaler(enabled=device.type == "cuda")
+
+    prev_ece, rising = 1.0, 0
+    for ep in range(args.epochs):
+        tot = 0.0
+        for b, tgts, kinds in train_dl:
+            b = {k: v.to(device) for k, v in b.items()}
+            opt.zero_grad()
+            with torch.cuda.amp.autocast(enabled=device.type == "cuda"):
+                out_ = model(**{k: b[k] for k in
+                                 ("input_ids", "attention_mask", "marker_pos",
+                                  "marker_mask", "marker_group")})
+                probs, tt = [], []
+                for s in range(out_["scores"].shape[0]):
+                    dec = model.decide(out_["scores"][s], out_["temps"][s],
+                                       out_["groups"][s])
+                    for d, t in zip(dec, tgts[s]):
+                        probs.append(torch.tensor(
+                            d["probs"], device=device, dtype=torch.float32))
+                        tt.append(torch.tensor(
+                            t, device=device, dtype=torch.float32))
+                loss = rlcd_loss({"probs": probs}, tt,
+                                 [k for ks in kinds for k in ks])
+            scaler.scale(loss).backward()
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            tot += loss.item()
+        ece = brier_eval(model, cal_dl, device)
+        print(f"epoch {ep}: loss {tot / max(1, len(train_dl)):.4f} "
+              f"cal-brier {ece:.4f}", flush=True)
+        torch.save(model.state_dict(), out / f"ep{ep}.pt")
+        rising = rising + 1 if ece > prev_ece else 0
+        prev_ece = ece
+        if rising >= 2:
+            print("ABORT: raw calibration rising 2 epochs (see FINAL_PLAN).")
+            break
+    (out / "done.txt").write_text("train complete\n")
+
+
+if __name__ == "__main__":
+    main()

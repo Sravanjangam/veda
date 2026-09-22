@@ -1,4 +1,4 @@
-"""Loaders: our JSONL shards + xLAM-60k + OpenJev disk -> one row format.
+"""EDGAR: EAGLE disk rows -> VEDA row schema.
 
 Row: {text_inputs built by pack.pack_row, targets: per-question distributions,
 kind tags}. Converters keep provenance so mixtures are auditable.
@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def load_ours(shard: Path):
-    """Our shards: state dict + typed questions + soft labels."""
+    """GEM shards: state dict + typed questions + soft labels."""
     rows = []
     for line in open(shard):
         line = line.strip()
@@ -38,14 +38,14 @@ def ours_to_targets(item: dict) -> list[dict]:
     return out
 
 
-def xlam_to_rows(xlam_path: Path, limit: int | None = None):
-    """xLAM-60k (query/tools/answers) -> choice rows with hard targets.
+def titan_to_rows(titan_path: Path, limit: int | None = None):
+    """TITAN rows (query/tools/answers) -> choice rows with hard targets.
 
     Tools become options (name + description as criteria text); the answered
     tool gets mass 1.0. Downstream relabel softens these with teachers.
     """
-    data = json.loads(open(xlam_path).read()) if xlam_path.suffix == ".json" \
-        else [json.loads(l) for l in open(xlam_path)]
+    data = json.loads(open(titan_path).read()) if titan_path.suffix == ".json" \
+        else [json.loads(l) for l in open(titan_path)]
     rows = []
     for ex in data[:limit]:
         tools = json.loads(ex["tools"]) if isinstance(ex["tools"], str) else ex["tools"]
@@ -54,7 +54,7 @@ def xlam_to_rows(xlam_path: Path, limit: int | None = None):
         criteria = {t["name"]: t.get("description", "") for t in tools}
         target = [1.0 if k in picked else 0.0 for k in criteria]
         s = sum(target) or 1.0
-        rows.append({"id": f"xlam_{ex['id']}", "category": "tool_routing",
+        rows.append({"id": f"titan_{ex['id']}", "category": "tool_routing",
                      "benchmark_map": "BFCL-adjacent",
                      "state": {"query": ex["query"]},
                      "questions": [{"key": "tool", "type": "choice",
@@ -62,5 +62,5 @@ def xlam_to_rows(xlam_path: Path, limit: int | None = None):
                                     "criteria": criteria}],
                      "labels": {"tool": {"distribution": {
                          k: v / s for k, v in zip(criteria, target)}}},
-                     "provenance": "xlam-60k-hard"})
+                     "provenance": "titan-hard"})
     return rows

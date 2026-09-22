@@ -2,7 +2,7 @@
 
 Target: parallel decision maker (all questions/actions/tools in one forward
 pass), minimal ms per decision, #1 accuracy on every published number,
-20× efficiency vs Laya/Jev.
+20× efficiency vs LYNX/EAGLE.
 
 ## 20× target (measurable)
 
@@ -11,7 +11,7 @@ pass), minimal ms per decision, #1 accuracy on every published number,
 - Efficiency: single-query ≤5ms on T4, amortized ≤1.5ms at batch
   (20×+ cheaper per 1k decisions), self-hosted $0.
 
-## Architecture (not a Laya copy)
+## Architecture (not a LYNX copy)
 
 1. Shared state encoding — encode once, questions attend via marker
    cross-attention. O(S + slots), not O(slots × S).
@@ -25,12 +25,13 @@ pass), minimal ms per decision, #1 accuracy on every published number,
 6. Control-latent training — ambiguity latents make honesty reward-optimal.
 7. Backbone: ModernBERT-base (149M). Cascade fast tier: ~40M class.
 
-## Data (in this repo)
+## Data (on disk, codenames)
 
-- `shards/` — 380 seed items, 16 categories (see README-seed.md + MANIFEST).
-- `external/xlam_function_calling_60k.json` — 60k execution-verified tool
-  rows (CC-BY-4.0).
-- OpenJev 79.1k train + calibration (CC0): pulled at train time, not vendored.
+- `shards/` — **GEM**: 380 seed items, 16 categories (see README-seed.md + MANIFEST).
+- `external/titan.json` — **TITAN**: 60k verified tool-calling rows (CC-BY-4.0).
+- `external/eagle/` — **EAGLE**: 79.1k train + 4.67k cal (CC0, control latents).
+- `external/falcon-weights/` — **FALCON**: teacher distillation weights (MIT).
+- `external/aguvis-sample.jsonl` — **SHADOW**: desktop grounding samples.
 
 ## Phases
 

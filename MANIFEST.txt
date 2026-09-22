@@ -1,5 +1,7 @@
-MANIFEST — datasets-for-veda (final, seed-v1)
+MANIFEST — GEM seed-v1 (codename-locked)
 stamped 2026-09-22
+
+GEM shards (380 items, 16 categories):
 
 agent_observability.jsonl        20
 banking_intent.jsonl             20
@@ -24,4 +26,15 @@ workflow_dag.jsonl               20
 TOTAL 380
 validation: all lines parse as JSON (full schema check passed at source)
 
-external/xlam_function_calling_60k.json   60000 (APIGen verified, CC-BY-4.0, source: Downloads 2026-09-22)
+TITAN (60k, CC-BY-4.0):
+  external/titan.json   60000 (APIGen verified)
+
+EAGLE (79k+4.6k cal, CC0):
+  external/eagle/train/       79116
+  external/eagle/calibration/ 4672
+
+FALCON (MIT):
+  external/falcon-weights/    weights downloading
+
+SHADOW:
+  external/aguvis-sample.jsonl  desktop grounding samples

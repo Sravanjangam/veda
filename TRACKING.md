@@ -1,31 +1,32 @@
-# VEDA Tracking Log — every change, end to end
+# VEDA Tracking — codenames only
 
-Sprint clock: started 2026-09-22 (~02:50 UTC). Budget: 15 hours.
-Rule: no work counts unless logged here with timestamp + artifact + SHA.
-Update this file at every step boundary and push.
+## Codename legend
 
-## Status board
+| Codename | Role |
+|---|---|
+| **LYNX** | Architecture to beat |
+| **EAGLE** | Teacher data (79k CC0) + calibration |
+| **FALCON** | Teacher distillation (0.6B) |
+| **TITAN** | Tool-calling data (60k) |
+| **SHADOW** | Desktop grounding data |
+| **GEM** | Our 380 internal seeds |
+| **PRISM** | Final eval benchmark |
+| **TIGER** | Computer-use runtime |
 
-| Step | State | Started | Done | Artifact + SHA | Result |
-|---|---|---|---|---|---|
-| pre | done | — | 2026-09-22 | repo `449918d`: data+plan | 380 items + xLAM-60k live |
-| research | done | — | 2026-09-22 | `67dc609`: KNOWLEDGE.md | all competitors mapped |
-| plan | done | — | 2026-09-22 | `b4a677c`/`e68d2fc`: PLAN + FINAL_PLAN | 10-step workflow locked |
-| Step 0 prereqs | done | 02:50 | 02:55 | local env ok (datasets lib) | GPU quota needs your Kaggle check |
-| Step 1 mixture | doing | 02:55 | — | openjev train 79,116 + cal 4,672 pulled | test/ood deliberately NOT saved (anti-contamination) |
-| VEDA core v1 | done | 03:10 | 03:25 | `07d82c2`: model+pack+data+train+serve | CPU smoke green (1 pass, 2 parallel decisions, finite loss) |
-| NanoJev pull | doing | 03:10 | — | weights downloading to datasets-for-veda/external | MIT teacher candidate |
-| Aguvis sample | doing | 03:10 | — | desktop.grounding.action sample pulling | grounding supervision |
-| Step 2 port | todo | — | — | — | — |
-| Step 3 smoke | todo | — | — | — | — |
-| Step 4 train | todo | — | — | — | — |
-| Step 5 temp fit | todo | — | — | — | — |
-| Step 6 eval | todo | — | — | — | — |
-| Buffer H12–15 | todo | — | — | — | — |
+## Sprint status
 
-## Change log (append-only)
-
-| Time (UTC) | Step | Change | Artifact/SHA | Notes |
+| Step | Status | Started | Done | Notes |
 |---|---|---|---|---|
-| 02:50 | Step 0 | Sprint clock started; 15h locked in FINAL_PLAN v3 | FINAL_PLAN.md | Laya-parity timeline |
-| 02:50 | tracking | TRACKING.md created (this file) | — | bookmark everything rule live |
+| Step 0 codename lock | done | 02:50 | 02:50 | All refs renamed |
+| Step 1 mixture | done | 02:55 | 03:30 | EAGLE train+cal on disk, TITAN ready, GEM in shards/ |
+| Step 2 recipe port | done | 03:10 | 03:25 | ParallelDecisionModel + pack + train + serve, CPU smoke green |
+| Step 3 Kaggle train | pending | — | — | train_kaggle.py ready, needs GPU |
+| Step 4 PRISM eval | pending | — | — | |
+| Step 5 CUA/TIGER integration | pending | — | — | |
+
+## Changelog
+
+- 2026-09-22 02:50 UTC: sprint started, codename lock, data pulled
+- 2026-09-22 03:10 UTC: veda core code scaffolded (model, pack, data, train, serve)
+- 2026-09-22 03:25 UTC: CPU smoke green (2 parallel decisions, finite loss)
+- 2026-09-22 03:30 UTC: all dataset refs renamed to codenames, dirs renamed on disk

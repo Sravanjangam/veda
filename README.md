@@ -1,29 +1,29 @@
-# datasets-for-veda — Final Decision Datasets (seed-v1)
+# VEDA
 
-System-One / Jev / Laya-style decision data for RLCD training. Built
-2026-09-21 by parallel builder agents from openjev + Laya knowledge
-(non-autoregressive choice/score/noul with soft calibrated labels).
+Parallel System-One Decision Model — faster, better, cheaper than LYNNX/EAGLE.
 
-## Contents
+## Codename legend
 
-- `shards/` — 19 JSONL files, 380 items total:
-  - 16 base shards × 20 (invoice, security, support, observability, banking,
-    news, emotion, nli, sentiment, guardrails, desktop_gui, browser_dom,
-    terminal_ops, tool_routing, workflow_dag, harness_memory)
-  - 3 hard-negative variant files × 20 (desktop_gui, browser_dom,
-    terminal_ops), linked via `hard_negative_of` + `flip`
-- `README-seed.md` — original build notes, schema, benchmark map, beat-Jev plan
-- `MANIFEST.txt` — per-file counts + validation stamp
+| Codename | What |
+|---|---|
+| **LYNX** | Architecture to beat (ModernBERT-large, 421M) |
+| **EAGLE** | Teacher data + calibration (79k CC0) |
+| **FALCON** | Teacher distillation (0.6B, MIT) |
+| **TITAN** | Tool-calling data (60k, CC-BY-4.0) |
+| **SHADOW** | Desktop grounding data |
+| **GEM** | Our 380 internal seeds |
+| **PRISM** | Final eval benchmark |
+| **TIGER** | Computer-use runtime |
 
-## Schema (per line)
+## Quickstart
 
-`id, category, benchmark_map, state{}, questions[], labels{}, provenance`
-(+ `hard_negative_of`, `flip` on variants).
-Types: `choice` (distribution over criteria), `score` (distribution +
-expected index), `noul` (p_true). All distributions sum to 1.0 (validated).
+```bash
+pip install -e .
+python -m veda.tests.test_smoke   # CPU smoke test
+python -m veda.train_kaggle.py --data external/ --out output/  # GPU training
+```
 
-## Provenance
+## Architecture
 
-Labels are single-teacher seed estimates (`seed-v1`), not calibrated
-frontier-ensemble distributions. Before RLCD: relabel audit slice with a
-teacher ensemble, fit per-(type, option-count) temperatures, scale up waves.
+Shared-encoder parallel decision: one forward pass yields all distributions.
+No per-question state re-encoding. Learned calibration heads. Cascade-native.

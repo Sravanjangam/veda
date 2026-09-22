@@ -1,9 +1,9 @@
 """CPU smoke: random tiny encoder, no downloads. Verifies shapes, one-pass
-parallel decisions, loss math, and xLAM converter."""
+parallel decisions, loss math, and TITAN converter."""
 import torch
 from transformers import BertConfig, BertModel
 
-from veda.data import ours_to_targets, xlam_to_rows
+from veda.data import ours_to_targets, titan_to_rows
 from veda.model import ParallelDecisionModel
 from veda.pack import pack_row
 from veda.serve import predict_batch
@@ -34,7 +34,6 @@ def test_parallel_forward():
     qs = [{"key": "c", "type": "choice", "instructions": "pick q?",
            "criteria": {"red": "red opt", "blue": "blue opt"}},
           {"key": "ok", "type": "noul", "instructions": "is ok?"}]
-    # noul needs 2 markers: emulate via criteria pair
     qs[1] = {"key": "ok", "type": "choice", "instructions": "is ok?",
              "criteria": {"no": "no", "yes": "yes"}}
     row = pack_row(t, "state opt", qs, max_len=64)
@@ -55,19 +54,19 @@ def test_parallel_forward():
                         zip(["red", "blue"], dec[0][0]["probs"])}, usage)
 
 
-def test_xlam_converter():
+def test_titan_converter():
     import json, tempfile, os
     ex = [{"id": 1, "query": "q",
            "tools": json.dumps([{"name": "a", "description": "da"},
                                 {"name": "b", "description": "db"}]),
            "answers": json.dumps([{"name": "b", "arguments": {}}])}]
-    p = os.path.join(tempfile.mkdtemp(), "x.json")
+    p = os.path.join(tempfile.mkdtemp(), "t.json")
     json.dump(ex, open(p, "w"))
-    rows = xlam_to_rows(__import__("pathlib").Path(p))
+    rows = titan_to_rows(__import__("pathlib").Path(p))
     assert rows[0]["labels"]["tool"]["distribution"] == {"a": 0.0, "b": 1.0}
-    print("converter OK")
+    print("titan converter OK")
 
 
 if __name__ == "__main__":
     test_parallel_forward()
-    test_xlam_converter()
+    test_titan_converter()

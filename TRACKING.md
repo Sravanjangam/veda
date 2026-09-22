@@ -11,8 +11,8 @@ Update this file at every step boundary and push.
 | pre | done | — | 2026-09-22 | repo `449918d`: data+plan | 380 items + xLAM-60k live |
 | research | done | — | 2026-09-22 | `67dc609`: KNOWLEDGE.md | all competitors mapped |
 | plan | done | — | 2026-09-22 | `b4a677c`/`e68d2fc`: PLAN + FINAL_PLAN | 10-step workflow locked |
-| Step 0 prereqs | doing | 02:50 | — | — | — |
-| Step 1 mixture | todo | — | — | — | — |
+| Step 0 prereqs | done | 02:50 | 02:55 | local env ok (datasets lib) | GPU quota needs your Kaggle check |
+| Step 1 mixture | doing | 02:55 | — | openjev train 79,116 + cal 4,672 pulled | test/ood deliberately NOT saved (anti-contamination) |
 | Step 2 port | todo | — | — | — | — |
 | Step 3 smoke | todo | — | — | — | — |
 | Step 4 train | todo | — | — | — | — |

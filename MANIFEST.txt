@@ -1,0 +1,27 @@
+MANIFEST — datasets-for-veda (final, seed-v1)
+stamped 2026-09-22
+
+agent_observability.jsonl        20
+banking_intent.jsonl             20
+browser_dom.hardneg.jsonl        20
+browser_dom.jsonl                20
+customer_service.jsonl           20
+desktop_gui.hardneg.jsonl        20
+desktop_gui.jsonl                20
+emotion.jsonl                    20
+guardrails.jsonl                 20
+harness_memory.jsonl             20
+invoice_processing.jsonl         20
+news_topics.jsonl                20
+nli.jsonl                        20
+security_incidents.jsonl         20
+sentiment_ordinal.jsonl          20
+terminal_ops.hardneg.jsonl       20
+terminal_ops.jsonl               20
+tool_routing.jsonl               20
+workflow_dag.jsonl               20
+
+TOTAL 380
+validation: all lines parse as JSON (full schema check passed at source)
+
+external/xlam_function_calling_60k.json   60000 (APIGen verified, CC-BY-4.0, source: Downloads 2026-09-22)

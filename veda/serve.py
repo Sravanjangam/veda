@@ -2,17 +2,26 @@
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING
 
 import torch
 
-from .validate import assert_finite, assert_probs_valid, ValidationError
+from .validate import assert_finite, assert_probs_valid, assert_batch_keys
+
+if TYPE_CHECKING:
+    from .model import ParallelDecisionModel
 
 
 @torch.no_grad()
-def predict_batch(model, batch: dict) -> tuple[list, dict]:
+def predict_batch(model: "ParallelDecisionModel",
+                  batch: dict) -> tuple[list, dict]:
+    """Run parallel decisions on a batch. Returns (decisions, stats)."""
+    assert_batch_keys(batch, "predict_batch")
+
     t0 = time.perf_counter()
     out = model(batch["input_ids"], batch["attention_mask"],
                 batch["marker_pos"], batch["marker_mask"], batch["marker_group"])
+
     # Validate encoder output
     assert_finite(out["scores"], "serve scores")
     assert_finite(out["temps"], "serve temps")
@@ -22,7 +31,6 @@ def predict_batch(model, batch: dict) -> tuple[list, dict]:
         mask = batch["marker_mask"][b].bool()
         dec = model.decide(out["scores"][b][mask], out["temps"][b][mask],
                            out["groups"][b][mask])
-        # Validate each decision
         for d in dec:
             assert_probs_valid(d["probs"], f"serve row {b}")
         all_dec.append(dec)

@@ -1,7 +1,6 @@
 """EDGAR: EAGLE disk rows -> VEDA row schema.
 
-Row: {text_inputs built by pack.pack_row, targets: per-question distributions,
-kind tags}. Converters keep provenance so mixtures are auditable.
+Converters keep provenance so mixtures are auditable.
 """
 from __future__ import annotations
 
@@ -14,18 +13,29 @@ from .validate import assert_row_schema, ValidationError
 def load_ours(shard: Path):
     """GEM shards: state dict + typed questions + soft labels."""
     rows = []
-    for line in open(shard):
-        line = line.strip()
-        if line:
-            rows.append(json.loads(line))
+    with open(shard) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                row = json.loads(line)
+                # Validate loaded row
+                try:
+                    assert_row_schema(row, row.get("id", "?"))
+                    rows.append(row)
+                except ValidationError as e:
+                    print(f"  SKIP invalid row in {shard.name}: {e}")
     return rows
 
 
 def ours_to_targets(item: dict) -> list[dict]:
     """Per-question target distributions in option order."""
+    if "questions" not in item or "labels" not in item:
+        raise ValidationError(f"missing questions/labels keys: {list(item.keys())}")
     out = []
     qmap = {q["key"]: q for q in item["questions"]}
     for key, lab in item["labels"].items():
+        if key not in qmap:
+            raise ValidationError(f"label key '{key}' not in questions")
         q = qmap[key]
         if q["type"] == "choice":
             keys = list(q["criteria"].keys())
@@ -41,13 +51,10 @@ def ours_to_targets(item: dict) -> list[dict]:
 
 
 def titan_to_rows(titan_path: Path, limit: int | None = None):
-    """TITAN rows (query/tools/answers) -> choice rows with hard targets.
-
-    Tools become options (name + description as criteria text); the answered
-    tool gets mass 1.0. Downstream relabel softens these with teachers.
-    """
-    data = json.loads(open(titan_path).read()) if titan_path.suffix == ".json" \
-        else [json.loads(l) for l in open(titan_path)]
+    """TITAN rows (query/tools/answers) -> choice rows with hard targets."""
+    with open(titan_path) as f:
+        data = json.loads(f.read()) if titan_path.suffix == ".json" \
+            else [json.loads(l) for l in f]
     rows = []
     for ex in data[:limit]:
         tools = json.loads(ex["tools"]) if isinstance(ex["tools"], str) else ex["tools"]
@@ -65,7 +72,7 @@ def titan_to_rows(titan_path: Path, limit: int | None = None):
                "labels": {"tool": {"distribution": {
                    k: v / s for k, v in zip(criteria, target)}}},
                "provenance": "titan-hard"}
-        # Validate each row before adding
+        # Validate each row
         try:
             assert_row_schema({"state": row["state"], "questions": row["questions"],
                               "targets": [[1.0]], "kinds": ["choice"]}, row["id"])

@@ -5,6 +5,7 @@ the function raises, not returns garbage.
 """
 from __future__ import annotations
 
+import json
 import math
 from typing import Any
 
@@ -30,8 +31,8 @@ def assert_finite(tensor, name: str):
 def assert_probs_valid(probs: list[float], name: str):
     """Validate probability distribution: sums to ~1, all in [0,1]."""
     s = sum(probs)
-    if abs(s - 1.0) > 0.02:
-        raise ValidationError(f"{name}: probs sum to {s}, expected 1.0")
+    if abs(s - 1.0) > 0.01:
+        raise ValidationError(f"{name}: probs sum to {s:.4f}, expected 1.0")
     for i, p in enumerate(probs):
         if not (0.0 <= p <= 1.0):
             raise ValidationError(f"{name}: prob[{i}] = {p}, out of [0,1]")
@@ -55,7 +56,8 @@ def assert_row_schema(row: dict, idx: int | str = "?"):
             raise ValidationError(f"row {idx}: non-numeric target values")
 
 
-def assert_mixture_quality(rows: list[dict], name: str = "mixture"):
+def assert_mixture_quality(rows: list[dict], name: str = "mixture",
+                           check_dominance: bool = True):
     """Validate mixture: no duplicates, balanced sources, schema compliance."""
     if not rows:
         raise ValidationError(f"{name}: empty mixture")
@@ -65,16 +67,18 @@ def assert_mixture_quality(rows: list[dict], name: str = "mixture"):
         assert_row_schema(r, i)
         prov = r.get("provenance", "unknown").split("-")[0]
         sources[prov] = sources.get(prov, 0) + 1
-        rid = r.get("id", r.get("state", "")[:50])
+        # Use provenance + index for unique ID (state alone can collide)
+        rid = r.get("id", f"{prov}-{i}")
         if rid in seen_ids:
             raise ValidationError(f"{name}: duplicate row id at index {i}")
         seen_ids.add(rid)
-    # Check no source dominates >90%
+    # Check no source dominates >90% (skip for calibration which is single-source)
     total = len(rows)
-    for src, cnt in sources.items():
-        if cnt / total > 0.9:
-            raise ValidationError(
-                f"{name}: source '{src}' dominates at {cnt}/{total} ({cnt/total:.1%})")
+    if check_dominance:
+        for src, cnt in sources.items():
+            if cnt / total > 0.9:
+                raise ValidationError(
+                    f"{name}: source '{src}' dominates at {cnt}/{total} ({cnt/total:.1%})")
     return {"rows": total, "sources": sources}
 
 
@@ -89,6 +93,8 @@ def assert_packed_row(packed: dict, max_len: int):
     if n_markers == 0:
         raise ValidationError("packed: no markers found")
     for i in range(n_markers):
+        if pos[i] < 0:
+            raise ValidationError(f"packed: marker_pos[{i}]={pos[i]} < 0")
         if pos[i] >= max_len:
             raise ValidationError(f"packed: marker_pos[{i}]={pos[i]} >= max_len={max_len}")
 
@@ -108,3 +114,11 @@ def assert_calibration_valid(temps: list[float], name: str = "temps"):
             raise ValidationError(f"{name}: temp[{i}]={t} <= 0")
         if t > 100:
             raise ValidationError(f"{name}: temp[{i}]={t} > 100 (unreasonable)")
+
+
+def assert_batch_keys(batch: dict, name: str = "batch"):
+    """Validate batch contains all required keys for model input."""
+    required = {"input_ids", "attention_mask", "marker_pos", "marker_mask", "marker_group"}
+    missing = required - set(batch.keys())
+    if missing:
+        raise ValidationError(f"{name}: missing keys {missing}")

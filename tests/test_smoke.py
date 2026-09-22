@@ -1,5 +1,9 @@
 """CPU smoke: random tiny encoder, no downloads. Verifies shapes, one-pass
 parallel decisions, loss math, TITAN converter, and validation gates."""
+import json
+import tempfile
+from pathlib import Path
+
 import torch
 from transformers import BertConfig, BertModel
 
@@ -9,7 +13,8 @@ from veda.pack import pack_row
 from veda.serve import predict_batch
 from veda.train import brier, rlcd_loss
 from veda.validate import (ValidationError, assert_mixture_quality,
-                           assert_probs_valid, assert_row_schema)
+                           assert_probs_valid, assert_row_schema,
+                           assert_batch_keys)
 
 
 class T:
@@ -40,6 +45,7 @@ def test_parallel_forward():
     row = pack_row(t, "state opt", qs, max_len=64)
     b = {k: torch.tensor([v]) if not isinstance(v, dict) else v for k, v in row.items()
          if k != "meta"}
+    assert_batch_keys(b, "test")
     out = m(b["input_ids"], b["attention_mask"], b["marker_pos"],
             b["marker_mask"], b["marker_group"])
     assert out["scores"].shape == (1, 64)
@@ -56,49 +62,66 @@ def test_parallel_forward():
 
 
 def test_titan_converter():
-    import json, tempfile, os
     ex = [{"id": 1, "query": "q",
            "tools": json.dumps([{"name": "a", "description": "da"},
                                 {"name": "b", "description": "db"}]),
            "answers": json.dumps([{"name": "b", "arguments": {}}])}]
-    p = os.path.join(tempfile.mkdtemp(), "t.json")
-    json.dump(ex, open(p, "w"))
-    rows = titan_to_rows(__import__("pathlib").Path(p))
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(ex, f)
+        p = f.name
+    rows = titan_to_rows(Path(p))
     assert rows[0]["labels"]["tool"]["distribution"] == {"a": 0.0, "b": 1.0}
     print("titan converter OK")
 
 
 def test_validation_catches_bad_data():
-    # Test: probs don't sum to 1
+    # Probs don't sum to 1
     try:
         assert_probs_valid([0.5, 0.5, 0.5], "bad_probs")
         assert False, "should have raised"
     except ValidationError:
         pass
 
-    # Test: missing fields
+    # Missing fields
     try:
         assert_row_schema({"state": "x"}, "bad_row")
         assert False, "should have raised"
     except ValidationError:
         pass
 
-    # Test: mixture quality
+    # Empty mixture
     try:
         assert_mixture_quality([], "empty")
         assert False, "should have raised"
     except ValidationError:
         pass
 
-    # Test: valid mixture passes (need 2+ sources to avoid dominance check)
+    # Dominant source
+    try:
+        rows = [{"state": "s", "questions": [{"key": "q", "type": "choice",
+                "instructions": "test", "criteria": {"a": "a"}}],
+                "targets": [[1.0]], "kinds": ["choice"], "provenance": "test-1"}]
+        assert_mixture_quality(rows, "dominant")
+        assert False, "should have raised"
+    except ValidationError:
+        pass
+
+    # Valid mixture (2+ sources)
     rows = [{"state": "s", "questions": [{"key": "q", "type": "choice",
             "instructions": "test", "criteria": {"a": "a"}}],
             "targets": [[1.0]], "kinds": ["choice"], "provenance": "test-1"},
-            {"state": "s2", "questions": [{"key": "q", "type": "choice",
+            {"state": {"query": "q2"}, "questions": [{"key": "q", "type": "choice",
             "instructions": "test", "criteria": {"a": "a"}}],
             "targets": [[1.0]], "kinds": ["choice"], "provenance": "other-2"}]
     stats = assert_mixture_quality(rows, "valid")
     assert stats["rows"] == 2
+
+    # Batch keys validation
+    try:
+        assert_batch_keys({"input_ids": []}, "incomplete")
+        assert False, "should have raised"
+    except ValidationError:
+        pass
 
     print("validation OK")
 

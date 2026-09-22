@@ -13,7 +13,7 @@ Bookmark of everything researched before building.
 | **SHADOW** | Aguvis | Desktop grounding/action cohorts |
 | **GEM** | Our 380-item internal seeds | Computer-use unique signal |
 | **PRISM** | JevBench (231 public) | Measurement only — final eval |
-| **TIGER** | TryCua/CUA | Computer-use runtime integration target |
+| **TIGER** | TryCua/CUA | Computer-use runtime + 706K System 1 decision model |
 
 ## 1. Competitor map
 

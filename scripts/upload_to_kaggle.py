@@ -9,7 +9,6 @@ from pathlib import Path
 
 def create_kaggle_dataset(mixture_dir: Path, dataset_name: str = "veda-mixture"):
     """Create a Kaggle dataset from the mixture directory."""
-    # Create a temporary directory with the dataset
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir = Path(tmpdir)
         
@@ -18,22 +17,27 @@ def create_kaggle_dataset(mixture_dir: Path, dataset_name: str = "veda-mixture")
         shutil.copy(mixture_dir / "train.jsonl", tmpdir / "train.jsonl")
         shutil.copy(mixture_dir / "cal.jsonl", tmpdir / "cal.jsonl")
         
-        # Create dataset-metadata.json
+        # Create dataset-metadata.json (correct format)
         meta = {
             "title": "VEDA Mixture",
             "id": f"sravan001/{dataset_name}",
             "licenses": [{"name": "MIT"}]
         }
-        (tmpdir / "dataset-metadata.json").write_text(json.dumps(meta))
+        (tmpdir / "dataset-metadata.json").write_text(json.dumps(meta, indent=2))
         
-        # Create dataset
+        # List files to upload
+        print("Files to upload:")
+        for f in tmpdir.iterdir():
+            print(f"  {f.name}: {f.stat().st_size / 1024 / 1024:.1f}MB")
+        
+        # Create dataset with verbose output
         result = subprocess.run(
-            ["kaggle", "datasets", "create", "-p", str(tmpdir)],
+            ["kaggle", "datasets", "create", "-p", str(tmpdir), "-u"],
             capture_output=True, text=True
         )
-        print(result.stdout)
+        print("STDOUT:", result.stdout)
         if result.stderr:
-            print("STDERR:", result.stderr)
+            print("STDERR:", result.stderr[:500])
         return result.returncode == 0
 
 

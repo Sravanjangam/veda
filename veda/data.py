@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .validate import assert_row_schema, ValidationError
+
 
 def load_ours(shard: Path):
     """GEM shards: state dict + typed questions + soft labels."""
@@ -54,13 +56,20 @@ def titan_to_rows(titan_path: Path, limit: int | None = None):
         criteria = {t["name"]: t.get("description", "") for t in tools}
         target = [1.0 if k in picked else 0.0 for k in criteria]
         s = sum(target) or 1.0
-        rows.append({"id": f"titan_{ex['id']}", "category": "tool_routing",
-                     "benchmark_map": "BFCL-adjacent",
-                     "state": {"query": ex["query"]},
-                     "questions": [{"key": "tool", "type": "choice",
-                                    "instructions": "Which tool answers the query?",
-                                    "criteria": criteria}],
-                     "labels": {"tool": {"distribution": {
-                         k: v / s for k, v in zip(criteria, target)}}},
-                     "provenance": "titan-hard"})
+        row = {"id": f"titan_{ex['id']}", "category": "tool_routing",
+               "benchmark_map": "BFCL-adjacent",
+               "state": {"query": ex["query"]},
+               "questions": [{"key": "tool", "type": "choice",
+                              "instructions": "Which tool answers the query?",
+                              "criteria": criteria}],
+               "labels": {"tool": {"distribution": {
+                   k: v / s for k, v in zip(criteria, target)}}},
+               "provenance": "titan-hard"}
+        # Validate each row before adding
+        try:
+            assert_row_schema({"state": row["state"], "questions": row["questions"],
+                              "targets": [[1.0]], "kinds": ["choice"]}, row["id"])
+            rows.append(row)
+        except ValidationError as e:
+            print(f"  SKIP invalid TITAN row {row['id']}: {e}")
     return rows

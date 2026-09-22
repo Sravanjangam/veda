@@ -3,13 +3,15 @@
 Loss = softCE(p, teacher) + Brier(p, teacher) + RPS(ordinal)
        + KL(p || prev_ckpt) [trust region]
 Exploration (RLCD): Gaussian noise on option logits, REINFORCE with
-group-mean baseline (GRPO-style). Temperature/abstain heads train with the
-same proper scores (no post-hoc-only calibration).
+group-mean baseline (GRPO-style). Temperature/abstain heads train with
+the same proper scores (no post-hoc-only calibration).
 """
 from __future__ import annotations
 
 import torch
 import torch.nn.functional as F
+
+from .validate import assert_loss_valid, ValidationError
 
 
 def soft_ce(p: torch.Tensor, teacher: torch.Tensor) -> torch.Tensor:
@@ -38,7 +40,9 @@ def rlcd_loss(model_out: dict, targets: list[torch.Tensor],
         if prev_probs is not None:
             total = total + w_trust * F.kl_div(p.clamp_min(1e-8).log(),
                                                prev_probs[i], reduction="batchmean")
-    return total / max(1, len(targets))
+    loss = total / max(1, len(targets))
+    assert_loss_valid(loss.item(), "rlcd_loss")
+    return loss
 
 
 def reinforce_update(scores: torch.Tensor, rewards: torch.Tensor) -> torch.Tensor:
@@ -46,4 +50,6 @@ def reinforce_update(scores: torch.Tensor, rewards: torch.Tensor) -> torch.Tenso
     baseline = rewards.mean()
     adv = rewards - baseline
     logp = torch.log_softmax(scores, dim=-1)
-    return -(adv.detach() * logp).mean()
+    loss = -(adv.detach() * logp).mean()
+    assert_loss_valid(loss.item(), "reinforce")
+    return loss

@@ -1,5 +1,5 @@
 """CPU smoke: random tiny encoder, no downloads. Verifies shapes, one-pass
-parallel decisions, loss math, and TITAN converter."""
+parallel decisions, loss math, TITAN converter, and validation gates."""
 import torch
 from transformers import BertConfig, BertModel
 
@@ -8,6 +8,8 @@ from veda.model import ParallelDecisionModel
 from veda.pack import pack_row
 from veda.serve import predict_batch
 from veda.train import brier, rlcd_loss
+from veda.validate import (ValidationError, assert_mixture_quality,
+                           assert_probs_valid, assert_row_schema)
 
 
 class T:
@@ -33,9 +35,8 @@ def test_parallel_forward():
     m = ParallelDecisionModel(enc, 32)
     qs = [{"key": "c", "type": "choice", "instructions": "pick q?",
            "criteria": {"red": "red opt", "blue": "blue opt"}},
-          {"key": "ok", "type": "noul", "instructions": "is ok?"}]
-    qs[1] = {"key": "ok", "type": "choice", "instructions": "is ok?",
-             "criteria": {"no": "no", "yes": "yes"}}
+          {"key": "ok", "type": "choice", "instructions": "is ok?",
+           "criteria": {"no": "no", "yes": "yes"}}]
     row = pack_row(t, "state opt", qs, max_len=64)
     b = {k: torch.tensor([v]) if not isinstance(v, dict) else v for k, v in row.items()
          if k != "meta"}
@@ -67,6 +68,42 @@ def test_titan_converter():
     print("titan converter OK")
 
 
+def test_validation_catches_bad_data():
+    # Test: probs don't sum to 1
+    try:
+        assert_probs_valid([0.5, 0.5, 0.5], "bad_probs")
+        assert False, "should have raised"
+    except ValidationError:
+        pass
+
+    # Test: missing fields
+    try:
+        assert_row_schema({"state": "x"}, "bad_row")
+        assert False, "should have raised"
+    except ValidationError:
+        pass
+
+    # Test: mixture quality
+    try:
+        assert_mixture_quality([], "empty")
+        assert False, "should have raised"
+    except ValidationError:
+        pass
+
+    # Test: valid mixture passes (need 2+ sources to avoid dominance check)
+    rows = [{"state": "s", "questions": [{"key": "q", "type": "choice",
+            "instructions": "test", "criteria": {"a": "a"}}],
+            "targets": [[1.0]], "kinds": ["choice"], "provenance": "test-1"},
+            {"state": "s2", "questions": [{"key": "q", "type": "choice",
+            "instructions": "test", "criteria": {"a": "a"}}],
+            "targets": [[1.0]], "kinds": ["choice"], "provenance": "other-2"}]
+    stats = assert_mixture_quality(rows, "valid")
+    assert stats["rows"] == 2
+
+    print("validation OK")
+
+
 if __name__ == "__main__":
     test_parallel_forward()
     test_titan_converter()
+    test_validation_catches_bad_data()

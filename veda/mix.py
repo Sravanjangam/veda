@@ -13,6 +13,8 @@ import json
 import random
 from pathlib import Path
 
+from .validate import assert_mixture_quality, assert_row_schema, ValidationError
+
 
 def eagle_rows(ds_path: Path, n: int, seed: int = 0):
     """EAGLE disk rows -> our rows. Stratify by family if present."""
@@ -59,6 +61,8 @@ def gem_rows(shards_dir: Path):
             state = o["state"]
             tgts, kinds = [], []
             for q in o["questions"]:
+                if q["key"] not in o["labels"]:
+                    continue  # skip questions without labels
                 lab = o["labels"][q["key"]]
                 if q["type"] == "choice":
                     keys = list(q["criteria"].keys())
@@ -68,9 +72,16 @@ def gem_rows(shards_dir: Path):
                 else:
                     tgts.append([1.0 - lab["p_true"], lab["p_true"]])
                 kinds.append(q["type"])
-            out.append({"state": state, "questions": o["questions"],
-                        "targets": tgts, "kinds": kinds,
-                        "provenance": "gem-" + o["id"]})
+            if tgts:  # only add if we have at least one target
+                row = {"state": state, "questions": [q for q in o["questions"] if q["key"] in o["labels"]],
+                       "targets": tgts, "kinds": kinds,
+                       "provenance": "gem-" + o["id"]}
+                # Validate before adding
+                try:
+                    assert_row_schema(row, o["id"])
+                    out.append(row)
+                except ValidationError as e:
+                    print(f"  SKIP invalid GEM row {o['id']}: {e}")
     return out
 
 
@@ -91,16 +102,33 @@ def build(data_root: Path, out_dir: Path, n_eagle: int = 20000,
                      "kinds": ["choice"], "provenance": "titan-hard"})
     rows += gem_rows(data_root / "shards")
     random.Random(seed).shuffle(rows)
+
+    # Validate entire mixture before writing
+    stats = assert_mixture_quality(rows, "train")
+    print(f"  VALIDATED: {stats}")
+
     with open(out_dir / "train.jsonl", "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
     print(f"mixture: {len(rows)} rows -> {out_dir / 'train.jsonl'}")
+
     cal_ds = load_from_disk(str(data_root / "external" / "eagle" / "calibration"))
+    cal_rows = []
+    for r in cal_ds:
+        c = conv_eagle(dict(r))
+        cal_row = {"state": c["state"], "questions": c["questions"],
+                   "targets": c["targets"], "kinds": c["kinds"],
+                   "provenance": "eagle-cal"}
+        try:
+            assert_row_schema(cal_row, c.get("q", "?"))
+            cal_rows.append(cal_row)
+        except ValidationError as e:
+            print(f"  SKIP invalid cal row: {e}")
+
+    cal_stats = assert_mixture_quality(cal_rows, "calibration")
+    print(f"  VALIDATED cal: {cal_stats}")
+
     with open(out_dir / "cal.jsonl", "w") as f:
-        for r in cal_ds:
-            c = conv_eagle(dict(r))
-            f.write(json.dumps({
-                "state": c["state"], "questions": c["questions"],
-                "targets": c["targets"], "kinds": c["kinds"],
-                "provenance": "eagle-cal"}) + "\n")
-    print(f"calibration: {len(cal_ds)} rows -> {out_dir / 'cal.jsonl'}")
+        for r in cal_rows:
+            f.write(json.dumps(r) + "\n")
+    print(f"calibration: {len(cal_rows)} rows -> {out_dir / 'cal.jsonl'}")

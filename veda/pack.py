@@ -7,6 +7,8 @@ character length, stable) so the row never silently truncates meaningfully.
 """
 from __future__ import annotations
 
+from .validate import assert_packed_row, ValidationError
+
 MASK = "[MASK]"
 
 
@@ -42,9 +44,18 @@ def pack_row(tokenizer, state: str, questions: list[dict],
         ids = ids[:max_len]
     attn = [1] * len(ids)
     pad = max_len - len(ids)
-    return {"input_ids": ids + [tokenizer.pad_token_id] * pad,
-            "attention_mask": attn + [0] * pad,
-            "marker_pos": (pos + [0] * (64 - len(pos)))[:64],
-            "marker_mask": ([1] * len(pos) + [0] * 64)[:64],
-            "marker_group": (grp + [0] * (64 - len(grp)))[:64],
-            "meta": meta}
+
+    packed = {"input_ids": ids + [tokenizer.pad_token_id] * pad,
+              "attention_mask": attn + [0] * pad,
+              "marker_pos": (pos + [0] * (64 - len(pos)))[:64],
+              "marker_mask": ([1] * len(pos) + [0] * 64)[:64],
+              "marker_group": (grp + [0] * (64 - len(grp)))[:64],
+              "meta": meta}
+
+    # Validate before returning
+    try:
+        assert_packed_row(packed, max_len)
+    except ValidationError as e:
+        raise ValidationError(f"pack_row failed: {e}")
+
+    return packed

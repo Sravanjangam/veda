@@ -1,53 +1,64 @@
 """Single-sequence packing: state once + all questions/options as markers.
 
-Layout per row: [CLS] state tokens [SEP] Q1-instr [M] opt1 [M] opt2 ... [SEP]
-Q2-instr ... . marker_pos points at each [M]; marker_group ids the question.
+Layout: [CLS] state [SEP] Q1 [M] [M] ... Q2 [M] [M] ... [SEP]
 """
 from __future__ import annotations
 
 from .validate import assert_packed_row, ValidationError
 
-MASK = "[MASK]"
-
 
 def pack_row(tokenizer, state: str, questions: list[dict],
              max_len: int = 1024, head_budget: int = 256,
              max_markers: int = 64) -> dict:
-    """Pack one decision row. questions: [{key, type, instructions, criteria}].
-
-    Returns input_ids, attention_mask, marker_pos, marker_mask, marker_group.
-    """
+    """Pack one decision row. questions: [{key, type, instructions, criteria?}]."""
     state_ids = tokenizer(state, add_special_tokens=False)["input_ids"]
+    # Budget: reserve space for markers and [SEP]
+    marker_budget = min(max_markers * 2, max_len // 4)
+    state_ids = state_ids[:max_len - marker_budget - 3]
     ids = [tokenizer.cls_token_id] + state_ids + [tokenizer.sep_token_id]
     pos, grp, meta = [], [], {"dropped": []}
+
     for gi, q in enumerate(questions):
         ins = tokenizer(q["instructions"], add_special_tokens=False)["input_ids"]
         ids += ins
-        crits = (list(q["criteria"].values()) if isinstance(q["criteria"], dict)
-                 else list(q["criteria"]))
+        # Handle missing criteria
+        crits = q.get("criteria")
+        if crits is None:
+            if q["type"] == "noul":
+                crits = ["no", "yes"]
+            else:
+                crits = []
+        elif isinstance(crits, dict):
+            crits = list(crits.values())
+        else:
+            crits = list(crits)
+        if not crits:
+            continue
         if len(crits) * 8 > head_budget:
             keep = sorted(range(len(crits)),
-                          key=lambda i: len(crits[i]))[:max(2, head_budget // 8)]
-            meta["dropped"].append({"q": q["key"],
-                                    "n": len(crits) - len(keep)})
+                          key=lambda i: len(str(crits[i])))[:max(2, head_budget // 8)]
+            meta["dropped"].append({"q": q["key"], "n": len(crits) - len(keep)})
             crits = [crits[i] for i in sorted(keep)]
         for c in crits:
             cids = tokenizer(str(c)[:64], add_special_tokens=False)["input_ids"]
             ids += cids
-            pos.append(len(ids))
+            if len(ids) >= max_len - 1:
+                break
             ids.append(tokenizer.mask_token_id)
+            pos.append(len(ids) - 1)
             grp.append(gi)
+        if len(ids) >= max_len - 1:
+            break
         ids.append(tokenizer.sep_token_id)
 
-    # Truncate and update markers to only include positions within max_len
-    if len(ids) > max_len:
-        # Filter markers that fall within truncated region
-        valid_pos = [(p, g) for p, g in zip(pos, grp) if p < max_len]
-        pos = [p for p, _ in valid_pos]
-        grp = [g for _, g in valid_pos]
-        ids = ids[:max_len]
+    # Truncate to max_len
+    ids = ids[:max_len]
 
-    # Enforce marker limit
+    # Remove markers beyond truncation
+    valid = [(p, g) for p, g in zip(pos, grp) if p < len(ids)]
+    pos = [p for p, _ in valid]
+    grp = [g for _, g in valid]
+
     if len(pos) > max_markers:
         meta["dropped"].append({"q": "overflow", "n": len(pos) - max_markers})
         pos = pos[:max_markers]
@@ -63,7 +74,7 @@ def pack_row(tokenizer, state: str, questions: list[dict],
               "marker_group": (grp + [0] * (max_markers - len(grp)))[:max_markers],
               "meta": meta}
 
-    # Validate before returning
-    assert_packed_row(packed, max_len)
+    if len(pos) > 0:
+        assert_packed_row(packed, max_len)
 
     return packed

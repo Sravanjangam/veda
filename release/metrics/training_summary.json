@@ -1,0 +1,14 @@
+{
+  "model": "VEDA-v11 (ModernBERT-base, 149754243 params)",
+  "train_rows": 136398,
+  "cal_rows": 4672,
+  "epochs": 2,
+  "batch_size": 16,
+  "grad_accum": 2,
+  "lr": 2e-05,
+  "max_len": 512,
+  "run1": {"train_loss": 0.2872, "cal_brier": 0.0796, "minutes": 202.0},
+  "run2_final": {"train_loss": 0.3108, "cal_brier": 0.088, "minutes": 201.9},
+  "total_session_seconds": 12115,
+  "note": "kernel ran training twice (template double-main bug); shipped weights are run-2 (4 effective epochs)"
+}

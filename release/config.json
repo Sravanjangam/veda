@@ -1,0 +1,12 @@
+{
+  "backbone": "answerdotai/ModernBERT-base",
+  "hidden": 768,
+  "max_len": 512,
+  "max_markers": 64,
+  "heads": [
+    "score",
+    "temperature",
+    "abstain"
+  ],
+  "loss": "soft-CE + Brier + RPS(ordinal) + KL trust region"
+}

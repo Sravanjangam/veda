@@ -1,0 +1,7 @@
+{
+ "ep": "ep1",
+ "acc": 0.906,
+ "n": 4407,
+ "brier": 0.087,
+ "note": "deduped cal, zero train overlap"
+}

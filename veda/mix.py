@@ -13,21 +13,60 @@ from pathlib import Path
 from .validate import assert_mixture_quality, assert_row_schema, ValidationError
 
 
-def eagle_rows(ds_path: Path, n: int, seed: int = 0):
+def shuffle_row_options(row: dict, rng: random.Random) -> dict:
+    """Randomize option order, permuting targets identically.
+
+    Kills position bias at the source: v11's mixture had 55.3% of golds at
+    position 0 because option order was never shuffled. Seed for repro.
+    """
+    for q, tgt in zip(row["questions"], row["targets"]):
+        crit = q.get("criteria")
+        if crit is None:
+            continue  # noul without explicit criteria; pack defaults to [no, yes]
+        if isinstance(crit, dict):
+            keys = list(crit.keys())
+            order = list(range(len(keys)))
+            rng.shuffle(order)
+            q["criteria"] = {keys[i]: crit[keys[i]] for i in order}
+            tgt[:] = [tgt[i] for i in order]
+        else:
+            order = list(range(len(crit)))
+            rng.shuffle(order)
+            q["criteria"] = [crit[i] for i in order]
+            tgt[:] = [tgt[i] for i in order]
+    return row
+
+
+def _row_key(state, questions) -> str:
+    """Dedupe key: state hash + question instructions.
+
+    Same state with DIFFERENT questions is legitimate (multi-question
+    rows) — only exact (state, question) duplicates are dropped.
+    """
+    import hashlib
+    s = state if isinstance(state, str) else json.dumps(state, sort_keys=True)
+    qs = "|".join(sorted(str(q.get("instructions", "")) for q in questions))
+    return hashlib.sha256((s + "\x00" + qs).encode()).hexdigest()[:16]
+
+
+def eagle_rows(ds_path: Path, n: int | None = None, seed: int = 0):
     """EAGLE disk rows -> our rows. Stratify by family if present."""
     from datasets import load_from_disk
     ds = load_from_disk(str(ds_path))
     idx = list(range(len(ds)))
     random.Random(seed).shuffle(idx)
+    if n is not None:
+        idx = idx[:n * 3]  # oversample pool, stratify below
     by_kind: dict[str, list] = {}
     for i in idx:
         r = ds[i]
         by_kind.setdefault(str(r.get("kind", "?")), []).append(r)
     pools = list(by_kind.values())
     out = []
-    while len(out) < n and any(pools):
+    target = n if n is not None else len(idx)
+    while len(out) < target and any(pools):
         for p in pools:
-            if p and len(out) < n:
+            if p and len(out) < target:
                 out.append(conv_eagle(p.pop()))
     return out
 
@@ -86,15 +125,18 @@ def gem_rows(shards_dir: Path):
     return out
 
 
-def build(data_root: Path, out_dir: Path, n_eagle: int = 20000,
-          n_titan: int = 8000, seed: int = 0):
+def build(data_root: Path, out_dir: Path, n_eagle: int | None = None,
+          n_titan: int | None = None, seed: int = 0,
+          nanojev: bool = False):
     from datasets import load_from_disk
-    from .data import titan_to_rows
+    from .data import titan_to_rows, nanojev_to_rows
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = eagle_rows(data_root / "external" / "eagle" / "train", n_eagle, seed)
     tr = titan_to_rows(data_root / "external" / "titan.json")
     random.Random(seed).shuffle(tr)
-    for r in tr[:n_titan]:
+    if n_titan is not None:
+        tr = tr[:n_titan]
+    for r in tr:
         q = r["questions"][0]
         keys = list(q["criteria"].keys())
         rows.append({"state": json.dumps(r["state"]), "questions": r["questions"],
@@ -102,7 +144,33 @@ def build(data_root: Path, out_dir: Path, n_eagle: int = 20000,
                                   for k in keys]],
                      "kinds": ["choice"], "provenance": "titan-hard"})
     rows += gem_rows(data_root / "shards")
+    if nanojev:
+        for arm in ["hard", "soft"]:
+            fp = data_root / "external" / "nanojev-data" / "unified" / arm / "train.jsonl"
+            if fp.exists():
+                rows += nanojev_to_rows(fp, arm)
+            else:
+                print(f"  SKIP missing NanoJev arm: {fp}")
     random.Random(seed).shuffle(rows)
+
+    # Position-bias fix: shuffle every row's option order (targets permuted
+    # identically). v11's mixture had 55.3% of golds at position 0.
+    srng = random.Random(seed + 1)
+    for r in rows:
+        shuffle_row_options(r, srng)
+    print(f"  shuffled options in {len(rows)} rows (seed={seed + 1})")
+
+    # Leakage guard: drop train rows with duplicate (state, question), report rate
+    seen, deduped, dups = set(), [], 0
+    for r in rows:
+        h = _row_key(r["state"], r["questions"])
+        if h in seen:
+            dups += 1
+            continue
+        seen.add(h)
+        deduped.append(r)
+    rows = deduped
+    print(f"  train dedupe: dropped {dups} exact-duplicate rows, kept {len(rows)}")
 
     # Validate entire mixture
     stats = assert_mixture_quality(rows, "train")
@@ -115,8 +183,12 @@ def build(data_root: Path, out_dir: Path, n_eagle: int = 20000,
 
     cal_ds = load_from_disk(str(data_root / "external" / "eagle" / "calibration"))
     cal_rows = []
+    leaked = 0
     for i, r in enumerate(cal_ds):
         c = conv_eagle(dict(r))
+        if _row_key(c["state"], c["questions"]) in seen:
+            leaked += 1
+            continue  # leakage: exact (state, question) already in train
         cal_row = {"state": c["state"], "questions": c["questions"],
                    "targets": c["targets"], "kinds": c["kinds"],
                    "provenance": f"eagle-cal-{i}"}  # unique ID per row
@@ -125,6 +197,7 @@ def build(data_root: Path, out_dir: Path, n_eagle: int = 20000,
             cal_rows.append(cal_row)
         except ValidationError as e:
             print(f"  SKIP invalid cal row {i}: {e}")
+    print(f"  cal leakage filter: dropped {leaked} overlapping rows, kept {len(cal_rows)}")
 
     cal_stats = assert_mixture_quality(cal_rows, "calibration", check_dominance=False)
     print(f"  VALIDATED cal: {cal_stats}")

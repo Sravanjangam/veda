@@ -5,7 +5,7 @@ pass), minimal ms per decision, #1 accuracy on every published number,
 20× efficiency vs LYNX/EAGLE.
 
 ## 20× target (measurable)
-
+yes
 - Accuracy: outright #1 — typed-decisions 0.80+, Banking77 0.88+,
   AG News 0.96+, DAIR 0.62+, soft-acc 0.62+, raw ECE <0.12.
 - Efficiency: single-query ≤5ms on T4, amortized ≤1.5ms at batch

@@ -265,3 +265,38 @@ C6. Toloka second brain (parallel track): Qwen-8b SFT on conversation-formatted
 EAGLE+NanoJev+JudgeLM. Needs TOLOKA_API_KEY + funded team + base pick.
 C7. Publication (HF stays private): release/ + metrics/ + SCOREBOARD.md + repro
 scripts + license pass + model card with limitations. Open only on authorization.
+
+## Appendix D — V12 execution plan (go-decision, frozen)
+
+### D.1 Recipe extraction (not the whole food)
+Laya: proper-score training under Gaussian logit noise; dense typed questions;
+teacher soft targets. (Their post-hoc temp buckets already superseded by our
+learned temps.) Open-Jev: Jev-API native_probs teachers (NanoJev hard);
+control latents kept as input features; public-battery TRAIN splits included
+(rAVEUK precedent; test splits quarantined). Jev (observed): confidence-gated
+cascade as product shape; k=5 selection evals (our BFCL-selection matches).
+
+### D.2 Mixture v4-final (~180K rows)
+EAGLE-full + TITAN-full trimmed to ~35% + GEM 320 + NanoJev-hard + JudgeLM ~40K
++ jev-playground 4.5K + Prometheus ~12K + jev-bench TRAIN splits of reported
+sets (banking77/sst5/boolq/sst2/enron/deepset-train, disclosed) + MT-bench-human
+to cal only. Global shuffle (TITAN mechanism resolved first), exact-dedupe,
+zero TEST overlap (automatic disqualification if violated).
+
+### D.3 Architecture deltas (warm-start compatible)
+1. Marker budget 64→256 (per-slot head is count-agnostic).
+2. Gaussian logit noise at train time (Laya RLCD ingredient).
+3. Hierarchical shortlist->decide (fresh modules; backbone+head warm) — Banking77 fix.
+4. Vision Stage A only: WebLINX/Mind2Web DOM-text rows, no encoder change.
+   Screenshot encoder deferred post-v12.
+5. 1000-parallel: chunked multi-sequence packing + prefix-cached state.
+
+### D.4 Training run (quota-boxed)
+Init veda-v11.pt, fresh optimizer, LR re-warmup, KL-to-v11 trust region,
+double-main fixed, epochs=2. Cost ~180Kx2 = 360K row-epochs ≈ 5h vs ~4h buffer:
+SPLIT into two resume-linked sessions. Launch via manual browser if API still 429.
+
+### D.5 Benchmark gates
+Same public battery (train cousins disclosed), JudgeBench/RB re-run (must move
+from 47/52), BFCL-selection (defend 73), v4 spot checks, speed re-measure (43ms
+must fall), reversal probe (target 80% same-decision).

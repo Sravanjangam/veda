@@ -119,3 +119,27 @@ Go to https://www.kaggle.com/datasets/sravan830/veda-mixture:
 | 03:50 UTC | Critical bugs fixed |
 | 03:55 UTC | Kaggle dataset uploaded |
 | 04:00 UTC | Training notebook ready |
+
+## Session: v11 training + full eval + VEDA 1.0 plan (Sep 27)
+
+### Training (Kaggle 2xT4, sravan830/veda-train-v11)
+- Mixture v2: 136,398 train (EAGLE 77,898 + TITAN 58,180 + GEM 320), deduped,
+  cal zero-overlap. No option shuffle (defect, found later).
+- Double-main template bug ran training TWICE (~5 GPU-h wasted; fix in watch.sh).
+- Run1: loss 0.2872 / cal-brier 0.0796. Run2 final: loss 0.3108 / cal-brier 0.0880
+  (mild overfit onset at 4 effective epochs). Session 12115s.
+- v10 died disk-full (per-100-batch checkpoints); policy now rolling latest.pt + 2-file window.
+
+### Evaluation (measured, single seed, ep1 shipped)
+- Internal cal (4,407, deduped): ep0 84.5%/0.170, ep1 90.6%/0.087.
+- JudgeBench-620: 47.4%. RewardBench-2985: 52.1%. SST-2 49%, Enron 50%, BoolQ 42%,
+  SST-5 35%, deepset 60%, Banking77-77way 13.5%.
+- NanoJev-gold 20.1%, teacher-agree 36.7%, BFCL-selection k=5 73.4%.
+- T4 speed: p50 43.6ms batch-1 (target ≤5ms missed); q/s flat ~25.
+- Position bias: 55.3% gold-at-0 in mixture (TITAN binary 76.6%); reversal 79→55%.
+- Kaggle SaveKernel throttled (429/409 storm); manual browser runs used.
+- HF sravan001/veda-v11: weights+card+tokenizer uploaded, set PRIVATE pending benchmarks.
+
+### Frozen for v12 (VEDA-1.0-PLAN.md Appendices A-D)
+- Benchmark spine, 30-mistake audit, mixture v4 list, language downgrade rule.
+- Branch veda-1.0 opened for all v12 work; main holds the v11 record.

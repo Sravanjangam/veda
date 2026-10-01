@@ -300,3 +300,34 @@ SPLIT into two resume-linked sessions. Launch via manual browser if API still 42
 Same public battery (train cousins disclosed), JudgeBench/RB re-run (must move
 from 47/52), BFCL-selection (defend 73), v4 spot checks, speed re-measure (43ms
 must fall), reversal probe (target 80% same-decision).
+
+## Appendix E — Dense-data doctrine (replaces volume thinking)
+
+Rule: train on valuable rows only. v11 proved 146K rows buy in-family fit but no
+generalization; Laya reached 0.766 on ~30K. Volume is not the lever — density is.
+
+### E.1 Mixture v4-dense (~30K rows, every row earns its place)
+- NanoJev hard (10.9K, Jev-teacher soft targets) — highest value/row in inventory.
+- jev-playground full (4.5K, crisp/weak/contradictory calibration signal).
+- JudgeLM scored pairs (~10K sampled, pairwise supervision).
+- EAGLE dense slice (~5K, multi-question + ordinal-rich rows only).
+- GEM 320 + MT-bench-human to cal (thresholds only).
+- EXCLUDED: TITAN bulk (one-hot tool rows taught position bias, not judgment),
+  Prometheus bulk (token-heavy, low density), pref-700K (drowns the mixture),
+  jev-bench train twins (benchmark hygiene).
+
+### E.2 Full RLCD (ingredients v11 skipped)
+Gaussian logit noise at train time; GRPO group-mean baseline in the update
+(not just defined); TD(1.0) multi-turn linking where rows support it; soft CE
+vs teacher + log/spherical/RPS scoring. Warm-start veda-v11.pt, fresh optimizer,
+2 epochs. Cost: ~30K x 2 = 60K row-epochs ≈ under 1 GPU-hour.
+
+### E.3 Speed as engineering (no training)
+Profile the 43.6ms T4 single-query; implement prefix-cache-once + true batching;
+re-measure p50/p95/throughput. The efficiency claim lives or dies here, and it
+is orthogonal to training.
+
+### E.4 What stays from earlier appendices
+Benchmark spine, quarantine rules, language downgrade, Toloka second brain,
+publication checklist — unchanged. Only the training-data philosophy changed:
+valuable rows, faithfully trained, honestly measured.

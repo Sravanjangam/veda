@@ -1,0 +1,11 @@
+# Runtime
+torch==2.13.0
+transformers==5.18.0
+safetensors==0.8.0
+numpy==2.5.1
+datasets>=2.18
+accelerate>=0.28
+
+# Dev
+pytest==9.1.0
+ruff>=0.6

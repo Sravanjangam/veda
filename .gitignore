@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Model weights and checkpoints — multi-GB, exceed GitHub's 100MB blob limit
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+
+# Generated tokenizer output, derived from the checkpoint
+release/tokenizer/
+
+# Runtime state
+*.log
+*.pid
+*.sock
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+.DS_Store

@@ -19,7 +19,7 @@ Parallel System-One Decision Model — faster, better, cheaper than LYNX/EAGLE.
 
 ```bash
 pip install -e .
-python -m veda.tests.test_smoke   # CPU smoke test
+pytest tests/   # CPU smoke test (3 passed, ~20s)
 python veda/train_kaggle.py --data /path/to/mixture --out /path/to/output --epochs 4
 ```
 

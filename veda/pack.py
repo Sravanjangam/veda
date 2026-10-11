@@ -4,7 +4,7 @@ Layout: [CLS] state [SEP] Q1 [M] [M] ... Q2 [M] [M] ... [SEP]
 """
 from __future__ import annotations
 
-from .validate import assert_packed_row, ValidationError
+from .validate import assert_packed_row
 
 
 def pack_row(tokenizer, state: str, questions: list[dict],

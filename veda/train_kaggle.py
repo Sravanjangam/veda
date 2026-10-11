@@ -10,8 +10,6 @@ Features:
 import argparse
 import json
 import math
-import os
-import sys
 import time
 from pathlib import Path
 
@@ -21,8 +19,8 @@ from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warm
 
 from veda.model import ParallelDecisionModel
 from veda.pack import pack_row
-from veda.train import soft_ce, brier, rps, assert_loss_valid
-from veda.validate import assert_finite, assert_batch_keys
+from veda.train import soft_ce, brier, rps
+
 
 
 class MixDataset(Dataset):

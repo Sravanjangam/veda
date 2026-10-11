@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# training artifacts
+*.pt
+*.safetensors
+runs/
+out/
+
+# data: fetched by scripts/upload_to_kaggle.py, not tracked (96MB)
+external/eagle/
+external/nanojev-data/
+external/falcon-weights/
+external/nanojev-weights/
+external/tiger-s1/
+external/judgelm/
+external/titan.json

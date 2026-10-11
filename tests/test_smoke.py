@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 from transformers import BertConfig, BertModel
 
-from veda.data import ours_to_targets, titan_to_rows
+from veda.data import titan_to_rows
 from veda.model import ParallelDecisionModel
 from veda.pack import pack_row
 from veda.serve import predict_batch

@@ -8,11 +8,18 @@ dist/
 .venv/
 venv/
 
-# training artifacts
+# Model weights and checkpoints — multi-GB, exceed GitHub's 100MB blob limit
+checkpoints/
 *.pt
+*.pth
+*.ckpt
 *.safetensors
+*.onnx
 runs/
 out/
+
+# Generated tokenizer output, derived from the checkpoint
+release/tokenizer/
 
 # data: fetched by scripts/upload_to_kaggle.py, not tracked (96MB)
 external/eagle/
@@ -22,3 +29,15 @@ external/nanojev-weights/
 external/tiger-s1/
 external/judgelm/
 external/titan.json
+
+# Runtime state
+*.log
+*.pid
+*.sock
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+.DS_Store

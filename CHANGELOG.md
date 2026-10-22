@@ -15,6 +15,11 @@ All notable changes to VEDA are recorded here. Format follows
   module lives at `tests/test_smoke.py`.
 
 ### Changed
+- `veda/train_kaggle.py` now takes `TrainingConfig` defaults (4 epochs,
+  encoder 2.5e-5 / head 1e-4, cosine warmup, clip 1.0), accepts the corresponding
+  flags, logs per-epoch metrics to `metrics.jsonl`, saves `best.pt`, writes
+  `temperatures.json`, and stores optimizer state in epoch checkpoints. `--lr`
+  remains a shorthand for both rates.
 - Removed 10 committed `.pyc` files from `veda/__pycache__/` and added
   `.gitignore` so compiled bytecode is no longer tracked.
 - Model weights, checkpoints, logs, and PID files are now ignored. `checkpoints/`
@@ -22,6 +27,13 @@ All notable changes to VEDA are recorded here. Format follows
   be pushed.
 
 ### Added
+- `veda/trainer.py` — training pipeline components matching
+  `research/training-recipes.md`: separate encoder/head learning rates, cosine or
+  linear schedule with warmup, gradient clipping, best checkpoint on held-out
+  Brier, post-hoc temperature fitted per question kind, JSONL metric logging, and
+  atomic checkpoint writes.
+- `tests/test_trainer.py` — CPU tests for config validation, param groups,
+  schedule shape, temperature recovery, metric logging, and checkpoint roundtrip.
 - `LICENSE` — MIT, matching `license = {text = "MIT"}` already declared in
   `pyproject.toml`.
 - `requirements.txt` — pinned runtime and dev dependencies for reproducible

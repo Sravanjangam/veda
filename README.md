@@ -1,4 +1,4 @@
-# VEDA-001
+# VEDA-v1
 
 Parallel System-One Decision Model — faster, better, cheaper than LYNX/EAGLE.
 

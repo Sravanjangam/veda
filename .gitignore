@@ -21,7 +21,12 @@ out/
 # Generated tokenizer output, derived from the checkpoint
 release/tokenizer/
 
-# data: fetched by scripts/upload_to_kaggle.py, not tracked (96MB)
+# Keep third-party datasets and local credentials out of Git
+external/xlam_function_calling_60k.json
+.kaggle/
+kaggle.json
+*.pem
+*.key
 external/eagle/
 external/nanojev-data/
 external/falcon-weights/

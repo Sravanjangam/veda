@@ -23,7 +23,7 @@ These come from `PLAN.md` and are not negotiable.
   kernel version against one that is. Note the harness version in the commit.
 - **Below-parity at epoch 2 means pivot the backbone**, not extend training.
 - **Never commit weights.** `checkpoints/` and `*.pt` are gitignored because they
-  exceed GitHub's 100MB blob limit. Push artifacts to Hugging Face instead.
+  exceed GitHub's 100MB blob limit. Publish approved checkpoints as GitHub Release assets with SHA-256 checksums.
 
 ## Commit messages
 

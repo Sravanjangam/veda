@@ -8,7 +8,7 @@ When a customer reports a duplicate charge, VEDA can rank `lookup_transactions`,
 
 Built on [ModernBERT-base](https://huggingface.co/answerdotai/ModernBERT-base), VEDA has **149.75 million parameters** and scores candidate answers directly, with **zero generated tokens**.
 
-[Quick start](#quick-start) · [Evaluation](#evaluation) · [Training](#training) · [License](#license)
+[Quick start](#quick-start) · [Checkpoints](#checkpoints) · [Evaluation](#evaluation) · [Training](#training) · [License](#license)
 
 ## A support ticket in one pass
 
@@ -39,7 +39,25 @@ python -m pytest -s tests/test_smoke.py
 
 The [parallel prediction test](tests/test_smoke.py) creates a tiny, randomly initialized encoder and scores two questions in one pass. It checks the output shapes and probabilities without downloading a model. Its scores have no predictive meaning.
 
-The repository contains the implementation, tests, example data, and saved measurements. The trained weights are stored separately. To run the evaluated model, you need access to its checkpoint. You can also train your own model using the instructions below.
+## Checkpoints
+
+**[Download ep1.pt](https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep1.pt)** (571 MiB) for the model used in the evaluation below. Each file is a complete PyTorch state dictionary. Choose one to run inference.
+
+| Checkpoint | What it contains |
+|---|---|
+| [ep1.pt](https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep1.pt) | Recommended model, 90.6% internal accuracy |
+| [ep0.pt](https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep0.pt) | Earlier snapshot from the evaluated run, 84.5% internal accuracy |
+| [ep2.pt](https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep2.pt) and [ep3.pt](https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep3.pt) | Additional snapshots from earlier training. No evaluation scores are available for these files. |
+
+After installation, run the [CPU inference example](examples/predict.py) from the repository root.
+
+```bash
+mkdir -p checkpoints
+curl -fL --retry 3 -o checkpoints/ep1.pt https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep1.pt
+python examples/predict.py checkpoints/ep1.pt
+```
+
+The example verifies the [SHA-256 checksum](release/SHA256SUMS) before loading the weights. It downloads the ModernBERT configuration and tokenizer on first use, then scores two questions about a billing request locally. The [release](https://github.com/Sravanjangam/veda/releases/tag/checkpoints) includes all four checkpoints. See [model attribution](release/NOTICE.md) for the upstream license.
 
 ## How it works
 

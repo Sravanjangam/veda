@@ -1,16 +1,13 @@
-# VEDA Status (current)
+# VEDA status
 
-## Model
-- **Shipped:** v11 (ModernBERT-base 149M) — `release/veda-v11.pt` (via HF, private)
-- Internal cal: ep0 84.5% / ep1 **90.6%**, Brier 0.087
-- External: JudgeBench 47.4%, RewardBench 52.1%, BFCL-selection 73.4%
+The recommended [checkpoint](https://github.com/Sravanjangam/veda/releases/download/checkpoints/ep1.pt) is the model used in the [evaluation](README.md#evaluation). See [download and inference instructions](README.md#checkpoints) for all four snapshots.
 
-## In flight
-- Public suite (E kernel): Banking77 13.5%, SST-2 49%, Enron 50%, BoolQ 42%, SST-5 35%, deepset 60%
-- Speed (D kernel): T4 p50 43.6ms — target missed, profiling open
-- Known defect: position bias (55% gold-at-0 in training); reversal 79→55%
+| Measurement | Result |
+|---|---:|
+| Internal decision accuracy | 90.6% |
+| JudgeBench accuracy | 47.42% |
+| RewardBench accuracy | 52.09% |
+| Custom BFCL selection accuracy | 73.43% |
+| Median latency on Tesla T4, batch size 1 | 43.61 ms |
 
-## Next
-- VEDA 1.0 plan + v12 warm-start spec: `VEDA-1.0-PLAN.md` (Appendices A–D)
-- HF release stays private until benchmarks complete
-- Kaggle SaveKernel throttled; manual browser runs work
+The BFCL exercise includes a shortcut in the answer choices. Accuracy also varies with option order. See the [evaluation notes](README.md#tool-selection-and-response-quality) before interpreting these scores.

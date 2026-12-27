@@ -1,10 +1,12 @@
 # VEDA
 
-**VEDA answers several structured questions about the same input in one pass.**
+**VEDA is a parallel System One decision model for AI agents, specializing in tool selection and workflow routing.**
 
-VEDA is a compact decision model for choosing among known options. Give it a support ticket, an invoice, or an agent's current state along with several questions. VEDA reads the context once and returns a probability distribution for each question. Your application decides what to do with those probabilities.
+Which tool should the agent call? How urgent is the request? Should a human review the action? VEDA reads the context once and scores the options for all three questions in a single forward pass.
 
-The evaluated model uses [ModernBERT-base](https://huggingface.co/answerdotai/ModernBERT-base) and has **149.75 million parameters**. It scores the options directly, so a prediction generates **zero text tokens**.
+When a customer reports a duplicate charge, VEDA can rank `lookup_transactions`, `issue_refund`, and `open_ticket` while estimating urgency and the need for review. VEDA returns a probability distribution for each decision. The agent handles argument generation, permission checks, and execution.
+
+Built on [ModernBERT-base](https://huggingface.co/answerdotai/ModernBERT-base), VEDA has **149.75 million parameters** and scores candidate answers directly, with **zero generated tokens**.
 
 [Quick start](#quick-start) · [Evaluation](#evaluation) · [Training](#training) · [License](#license)
 

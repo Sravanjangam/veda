@@ -1,210 +1,149 @@
-# VEDA-v1
+# VEDA
 
-Parallel System-One Decision Model — faster, better, cheaper than LYNX/EAGLE.
+**VEDA answers several structured questions about the same input in one pass.**
 
-## Codename legend
+VEDA is a compact decision model for choosing among known options. Give it a support ticket, an invoice, or an agent's current state along with several questions. VEDA reads the context once and returns a probability distribution for each question. Your application decides what to do with those probabilities.
 
-| Codename | What |
-|---|---|
-| **LYNX** | Architecture to beat (ModernBERT-large, 421M) |
-| **EAGLE** | Teacher data + calibration (79k CC0) |
-| **FALCON** | Teacher distillation (0.6B, MIT) |
-| **TITAN** | Tool-calling data (60k, CC-BY-4.0) |
-| **SHADOW** | Desktop grounding data |
-| **GEM** | Our 380 internal seeds |
-| **PRISM** | Final eval benchmark |
-| **TIGER** | Computer-use runtime + 706K System 1 model (MIT) |
+The evaluated model uses [ModernBERT-base](https://huggingface.co/answerdotai/ModernBERT-base) and has **149.75 million parameters**. It scores the options directly, so a prediction generates **zero text tokens**.
 
-## Quickstart
+[Quick start](#quick-start) · [Evaluation](#evaluation) · [Training](#training) · [License](#license)
+
+## A support ticket in one pass
+
+> I was billed twice for my subscription. Please review the second charge.
+
+A support system could ask all three questions together. The answers below are illustrative. No model predictions were used in this example.
+
+| Question | Allowed answers | Example decision | How the application could use it |
+|---|---|---|---|
+| Which team owns this ticket? | Billing, technical support, account access | Billing | Put the ticket in the billing queue |
+| Does the customer report a duplicate charge? | No, yes | Yes | Show the reviewer the two most recent charges |
+| How urgent is the request? | Low, medium, high | Medium | Suggest a queue priority |
+
+The same pattern works for document review and agent routing. An invoice service could ask whether a purchase order is present and which department should review it. An agent could rank a short list of tools before a separate component prepares and validates the arguments.
+
+This is useful when several decisions share a long input. Packing the questions together avoids encoding that input separately for each question. The application receives structured scores it can inspect, log, or use to route uncertain cases to a reviewer. VEDA does not execute tools, authorize transactions, or write a reply.
+
+## Quick start
+
+From the repository root, install the package in a Python 3.10+ environment and run the CPU smoke tests.
 
 ```bash
-pip install -e .
-pytest tests/   # CPU smoke test (3 passed, ~20s)
-python veda/train_kaggle.py --data /path/to/mixture --out /path/to/output --epochs 4
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m pytest -s tests/test_smoke.py
 ```
 
-## Architecture
+The [parallel prediction test](tests/test_smoke.py) creates a tiny, randomly initialized encoder and scores two questions in one pass. It checks the output shapes and probabilities without downloading a model. Its scores have no predictive meaning.
 
-Shared-encoder parallel decision: one forward pass yields all distributions.
-No per-question state re-encoding. Learned calibration heads. Cascade-native.
+The repository contains the implementation, tests, example data, and saved measurements. The trained weights are stored separately. To run the evaluated model, you need access to its checkpoint. You can also train your own model using the instructions below.
 
-## TIGER integration
+## How it works
 
-VEDA integrates TIGER S1 (CUA-S1) as a distillation teacher and
-computer-use runtime. See `veda/tiger.py` for the integration.
+1. **Pack the input.** [The packer](veda/pack.py) places the shared context, questions, and a marker for each answer option in one sequence.
+2. **Score the options.** [The model](veda/model.py) encodes that sequence once. A small neural network reads each marker and assigns a score and a temperature, which adjusts how concentrated the probabilities are.
+3. **Return one distribution per question.** [The prediction function](veda/serve.py) groups the options by question and returns the scores as probabilities, the selected option index, and its confidence.
 
-<!-- streak-maintenance -->
-<!-- streak: 2026-11-01T10:07:11+05:30 -->
+| Question type | Code | Example |
+|---|---|---|
+| Choice | `choice` | Pick one of five tools |
+| Binary | `noul` | Does the invoice include a purchase order? |
+| Ordered rating | `score` | Rate urgency from low to high |
 
-<!-- streak: 2026-11-01T15:24:40+05:30 -->
+The [evaluated configuration](release/config.json) uses a 512-token sequence and up to 64 option markers. All questions share that budget. Long inputs can lose options during packing. Check the marker count and `meta["dropped"]` against the requested options before consuming the result.
 
-<!-- streak: 2026-11-01T22:41:09+05:30 -->
+## Evaluation
 
-<!-- streak: 2026-11-02T12:14:22+05:30 -->
+The following results come from a single training seed. **VEDA reached 90.6% accuracy on familiar decision tasks.** Results varied substantially on external datasets, particularly when choosing among many labels or judging which of two responses was better.
 
-<!-- streak: 2026-11-02T21:31:51+05:30 -->
+### Internal decisions
 
-<!-- streak: 2026-11-03T10:21:33+05:30 -->
+The internal evaluation draws from the calibration split of the [Open-Jev data](https://huggingface.co/datasets/ZefanCai/Open-Jev). The evaluation report lists 4,407 examples after filtering. The original split contains 4,672 rows. The saved metrics do not identify which rows were retained. Tasks include classifying support requests, applying workflow rules, and choosing actions in simulated environments.
 
-<!-- streak: 2026-11-03T19:38:02+05:30 -->
+| Checkpoint | Accuracy | Brier score ↓ |
+|---|---:|---:|
+| [Earlier checkpoint](release/metrics/internal_ep0.json) | 84.50% | 0.1696 |
+| [Evaluated checkpoint](release/metrics/internal_ep1.json) | **90.60%** | **0.0870** |
 
-<!-- streak: 2026-11-04T09:28:44+05:30 -->
+Accuracy measures how often the top choice matched the reference answer. The Brier score measures the error in the predicted probabilities. Lower is better on the same task.
 
-<!-- streak: 2026-11-04T14:45:13+05:30 -->
+These examples share task formats with training. The result measures performance on familiar tasks and cannot establish a rank on the separate [public Typed Decisions benchmark](https://huggingface.co/datasets/LocalLLaMA/typed-decisions).
 
-<!-- streak: 2026-11-04T21:02:42+05:30 -->
+### Tool selection and response quality
 
-<!-- streak: 2026-11-05T12:35:55+05:30 -->
+| Evaluation | Examples | Result |
+|---|---:|---:|
+| [BFCL-derived tool selection](release/metrics/tool/bfcl_selection.json) | 986 | 73.43% accuracy |
+| [NanoJev reference tool selection](release/metrics/tool/tool_calling.json) | 2,169 | 20.15% accuracy |
+| [NanoJev agreement with teacher](release/metrics/tool/tool_calling.json) | 327 | 36.70% agreement |
+| [JudgeBench](release/metrics/judge/judgebench.json) | 620 | 47.42% accuracy |
+| [RewardBench](release/metrics/judge/rewardbench.json) | 2,985 | 52.09% accuracy |
 
-<!-- streak: 2026-11-05T21:52:24+05:30 -->
+**How to read the tool result.** VEDA selected the recorded answer on 724 of 986 examples in a [custom BFCL-based exercise](veda/bfcl_data.py). The reconstruction contains 746 five-option questions and 240 questions with an additional “none of these” option. That extra option appears only when it is correct, giving away the answer on those rows. The test excludes argument generation and multi-turn execution. Treat the score as a diagnostic. It cannot be compared with the [official Berkeley Function Calling Leaderboard](https://gorilla.cs.berkeley.edu/leaderboard).
 
-<!-- streak: 2026-11-06T09:42:06+05:30 -->
+### Public classification datasets
 
-<!-- streak: 2026-11-06T16:59:35+05:30 -->
+| Dataset | Task | Examples | Accuracy |
+|---|---|---:|---:|
+| Banking77 | Choose among 77 banking intents | 3,076 | 13.46% |
+| BoolQ | Answer a yes/no question about a passage | 3,270 | 42.02% |
+| SST-2 | Classify sentiment as positive or negative | 872 | 49.31% |
+| SST-5 | Rate sentiment on five levels | 2,210 | 34.89% |
+| Enron | Detect spam | 2,000 | 50.00% |
+| deepset | Detect prompt injection | 662 | 60.42% |
 
-<!-- streak: 2026-11-06T21:16:04+05:30 -->
+AG News was not run. The table follows the [saved public evaluation](release/metrics/p1_public.json). A [separate run](release/metrics/p1/summary.csv) recorded 13.75% on Banking77. The [classification evaluator](veda/eval_p1.py) combines the deepset train and test splits for its diagnostic and gives Banking77 a larger input budget.
 
-<!-- streak: 2026-11-07T11:49:17+05:30 -->
+### Speed and robustness
 
-<!-- streak: 2026-11-07T20:06:46+05:30 -->
+[Recorded inference time](release/metrics/speed.json) on an NVIDIA Tesla T4. Latency is measured for the entire batch.
 
-<!-- streak: 2026-11-08T12:56:28+05:30 -->
+| Batch size | Median latency | 95th percentile | Queries per second |
+|---:|---:|---:|---:|
+| 1 | 43.61 ms | 45.74 ms | 22.93 |
+| 8 | 315.49 ms | 319.82 ms | 25.36 |
+| 16 | 623.77 ms | 629.79 ms | 25.65 |
 
-<!-- streak: 2026-11-08T21:13:57+05:30 -->
+On a [58-example option-order test](release/metrics/robustness.json), accuracy fell from **79.31% to 55.17%** when the answer order was reversed. VEDA selected the same underlying answer in 60.34% of cases.
 
-<!-- streak: 2026-11-09T10:03:39+05:30 -->
+Before using VEDA for automatic routing, test it on your own examples, vary the option order, and measure how often confident predictions are wrong. Route uncertain cases to a reviewer and keep permissions and action validation in application code.
 
-<!-- streak: 2026-11-09T15:20:08+05:30 -->
+## Training
 
-<!-- streak: 2026-11-09T22:37:37+05:30 -->
+The [recorded training run](release/metrics/training_summary.json) used 136,398 rows. The current training code includes later changes to option shuffling and calibration. A new run can produce different results.
 
-<!-- streak: 2026-11-10T09:10:50+05:30 -->
+Prepare `train.jsonl` and `cal.jsonl` in the same directory. Each line contains a shared state, a list of questions, and one target distribution per question. Target probabilities follow the order of the options.
 
-<!-- streak: 2026-11-10T16:27:19+05:30 -->
+```json
+{
+  "state": "I was billed twice for my subscription.",
+  "questions": [
+    {
+      "key": "queue",
+      "type": "choice",
+      "instructions": "Which team should review this?",
+      "criteria": {"billing": "Payments and refunds", "support": "Technical problems"}
+    }
+  ],
+  "targets": [[1.0, 0.0]],
+  "kinds": ["choice"],
+  "provenance": "example-001"
+}
+```
 
-<!-- streak: 2026-11-10T21:44:48+05:30 -->
+The example is expanded for readability. Store it on one line in JSONL. Keep calibration examples separate from training, and reserve an independent test set for final reporting.
 
-<!-- streak: 2026-11-11T12:17:01+05:30 -->
+```bash
+python -m veda.train_kaggle --data ./data --out ./checkpoints/veda --epochs 4 --max-len 512
+```
 
-<!-- streak: 2026-11-11T21:34:30+05:30 -->
+The trainer downloads the base encoder on first use and writes checkpoints, training metrics, and fitted temperatures to the output directory. The [mixture builder](veda/mix.py) shows how to convert source datasets into training rows. The [seed examples](README-seed.md) use a separate source format.
 
-<!-- streak: 2026-11-12T09:24:12+05:30 -->
+## Contributing
 
-<!-- streak: 2026-11-12T14:41:41+05:30 -->
+See the [contribution guide](CONTRIBUTING.md). For evaluation changes, include the dataset split, number of examples, candidate selection procedure, and raw results. Reporting both accuracy and the fraction of requests handled makes confidence-based routing easier to assess.
 
-<!-- streak: 2026-11-12T21:58:10+05:30 -->
+## License
 
-<!-- streak: 2026-11-13T11:31:23+05:30 -->
-
-<!-- streak: 2026-11-13T20:48:52+05:30 -->
-
-<!-- streak: 2026-11-14T12:38:34+05:30 -->
-
-<!-- streak: 2026-11-14T21:55:03+05:30 -->
-
-<!-- streak: 2026-11-15T10:45:45+05:30 -->
-
-<!-- streak: 2026-11-15T17:02:14+05:30 -->
-
-<!-- streak: 2026-11-15T22:19:43+05:30 -->
-
-<!-- streak: 2026-11-16T11:52:56+05:30 -->
-
-<!-- streak: 2026-11-16T20:09:25+05:30 -->
-
-<!-- streak: 2026-11-17T10:59:07+05:30 -->
-
-<!-- streak: 2026-11-17T15:16:36+05:30 -->
-
-<!-- streak: 2026-11-17T22:33:05+05:30 -->
-
-<!-- streak: 2026-11-18T09:06:18+05:30 -->
-
-<!-- streak: 2026-11-18T16:23:47+05:30 -->
-
-<!-- streak: 2026-11-18T21:40:16+05:30 -->
-
-<!-- streak: 2026-11-19T11:13:29+05:30 -->
-
-<!-- streak: 2026-11-19T20:30:58+05:30 -->
-
-<!-- streak: 2026-11-20T12:20:40+05:30 -->
-
-<!-- streak: 2026-11-20T21:37:09+05:30 -->
-
-<!-- streak: 2026-11-21T10:27:51+05:30 -->
-
-<!-- streak: 2026-11-21T15:44:20+05:30 -->
-
-<!-- streak: 2026-11-21T22:01:49+05:30 -->
-
-<!-- streak: 2026-11-22T11:34:02+05:30 -->
-
-<!-- streak: 2026-11-22T20:51:31+05:30 -->
-
-<!-- streak: 2026-11-23T10:41:13+05:30 -->
-
-<!-- streak: 2026-11-23T17:58:42+05:30 -->
-
-<!-- streak: 2026-11-23T22:15:11+05:30 -->
-
-<!-- streak: 2026-11-24T10:48:24+05:30 -->
-
-<!-- streak: 2026-11-24T19:05:53+05:30 -->
-
-<!-- streak: 2026-11-25T11:55:35+05:30 -->
-
-<!-- streak: 2026-11-25T20:12:04+05:30 -->
-
-<!-- streak: 2026-11-26T09:02:46+05:30 -->
-
-<!-- streak: 2026-11-26T16:19:15+05:30 -->
-
-<!-- streak: 2026-11-26T21:36:44+05:30 -->
-
-<!-- streak: 2026-11-27T10:09:57+05:30 -->
-
-<!-- streak: 2026-11-27T17:26:26+05:30 -->
-
-<!-- streak: 2026-11-27T22:43:55+05:30 -->
-
-<!-- streak: 2026-11-28T11:16:08+05:30 -->
-
-<!-- streak: 2026-11-28T20:33:37+05:30 -->
-
-<!-- streak: 2026-11-29T10:23:19+05:30 -->
-
-<!-- streak: 2026-11-29T15:40:48+05:30 -->
-
-<!-- streak: 2026-11-29T22:57:17+05:30 -->
-
-<!-- streak: 2026-11-30T10:30:30+05:30 -->
-
-<!-- streak: 2026-11-30T19:47:59+05:30 -->
-
-<!-- streak: 2026-12-12 -->
-<!-- streak: 2026-12-13 -->
-
-<!-- streak: 2026-12-13T23:59:19 -->
-
-<!-- streak: 2026-12-15T22:19:27 -->
-
-<!-- streak: 2026-12-15T22:20:02 -->
-
-<!-- streak: 2026-12-16T09:15:16 -->
-
-<!-- streak: 2026-12-17T09:00:00 -->
-
-<!-- streak: 2026-12-18T09:06:15 -->
-
-<!-- streak: 2026-12-19T09:03:46 -->
-
-<!-- streak: 2026-12-19T23:48:53 -->
-
-<!-- streak: 2026-12-21T09:13:41 -->
-
-<!-- streak: 2026-12-22T09:09:37 -->
-
-<!-- streak: 2026-12-25T09:09:23 -->
-
-<!-- streak: 2026-12-27T09:43:36 -->
+The VEDA source code is available under the [MIT License](LICENSE). Third-party models and datasets retain their own licenses, including Salesforce's [xLAM function-calling data](https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k) from [APIGen](https://arxiv.org/abs/2406.18518).

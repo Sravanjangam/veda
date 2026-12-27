@@ -1,0 +1,52 @@
+name: Verify and assemble checkpoint downloads
+on:
+  push:
+    branches: [transfer-checkpoints]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    if: github.repository == 'Sravanjangam/veda'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - name: Verify each complete file against the committed SHA-256 manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo='Sravanjangam/veda'
+          api="repos/$repo/releases"
+          gh api "repos/$repo/contents/release/SHA256SUMS?ref=be6883c99e7f31d1f0aeecf7ce19bbbe24d5b850" --jq .content | base64 -d > SHA256SUMS
+          cat SHA256SUMS
+          for file in ep1.pt ep0.pt ep2.pt ep3.pt; do
+            expected=$(awk -v name="$file" '$2 == name {print $1}' SHA256SUMS)
+            test "${#expected}" -eq 64
+            if gh api "$api/500009269/assets" | jq -e --arg name "$file" --arg digest "sha256:$expected" 'any(.[]; .name == $name and .digest == $digest)' >/dev/null; then
+              echo "$file already verified"
+              continue
+            fi
+            for retry in {1..180}; do
+              if gh api "$api/500020163/assets?per_page=100" > parts.json; then
+                ready=$(jq -r --arg p "$file.part" '[.[]|select((.name|startswith($p)) and .state=="uploaded")]|length' parts.json)
+                echo "$file $ready/18"
+                if [[ "$ready" = 18 ]]; then break; fi
+              fi
+              sleep 20
+            done
+            : > "$file"
+            for i in {00..17}; do
+              id=$(jq -r --arg n "$file.part$i" '.[] | select(.name==$n) | .id' parts.json)
+              [[ "$id" =~ ^[0-9]+$ ]]
+              for attempt in 1 2 3; do
+                if gh api -H 'Accept: application/octet-stream' "$api/assets/$id" > chunk; then break; fi
+                sleep 3
+              done
+              cat chunk >> "$file"
+            done
+            echo "$expected  $file" | sha256sum -c -
+            gh release upload checkpoints "$file" --repo "$repo"
+            gh api "$api/500009269/assets" | jq -e --arg name "$file" --arg digest "sha256:$expected" 'any(.[]; .name == $name and .digest == $digest)'
+            echo "Verified $file"
+            rm -f "$file"
+          done

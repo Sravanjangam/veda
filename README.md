@@ -167,3 +167,5 @@ See the [contribution guide](CONTRIBUTING.md). For evaluation changes, include t
 ## License
 
 The VEDA source code is available under the [MIT License](LICENSE). Third-party models and datasets retain their own licenses, including Salesforce's [xLAM function-calling data](https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k) from [APIGen](https://arxiv.org/abs/2406.18518).
+
+<!-- streak: 2026-12-31T09:04:50 -->
